@@ -31,6 +31,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="Launch the local browser interface")
     serve.add_argument("--port", type=int, default=8000)
+    assets = commands.add_parser("import-prefabs", help="Import a local prefab ZIP or folder into the portable library")
+    assets.add_argument("source", type=Path)
     build = commands.add_parser("generate", help="Generate from a bounding box or offline demo")
     build.add_argument("--bbox", help="west,south,east,north (use --bbox=-79.4,43.65,-79.397,43.652 for negatives)")
     build.add_argument("--demo", action="store_true")
@@ -41,6 +43,11 @@ def main():
     build.add_argument("--name", default="RealityForge")
     build.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "import-prefabs":
+        from .prefab_catalog import import_prefabs
+        result = import_prefabs(args.source)
+        print(f"Imported {len(result['assets'])} compatible prefabs. Skipped {len(result['skipped'])} files; see data/prefabs/catalog.json.")
+        return
     if args.command == "serve":
         if not 1 <= args.port <= 65535:
             parser.error("Port must be between 1 and 65535.")

@@ -88,7 +88,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     start=time.perf_counter();output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
     bbox=validate_bbox(request['bbox']);demo=request.get('source')=='demo'
     progress(8,'geography','Loading complete OSM tags, building parts, relations and referenced nodes')
-    osm=request.get('osm_data') or (demo_osm(bbox) if demo else fetch_arnis_osm(bbox,cache))
+    osm=request.get('osm_data') or (demo_osm(bbox) if demo else fetch_arnis_osm(bbox,cache,progress))
     osm.setdefault('realityforge_source','Provided complete OSM fixture')
     world,engine,args=run_generator(request,output,osm,progress)
     progress(73,'schematic','Reading exact Arnis blocks and block states from Java regions')
@@ -133,6 +133,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['building_spacing']=spacing
     scene['terrain_integrity']=terrain_integrity
     scene['population']=population
+    scene['map_data_status']=osm.get('osm_retrieval',{'status':'provided','complete':True,'warnings':[]})
     scene['objects'].extend(people)
     for entry in prefabs['placements']:
         x,y,z=entry['position'];pw,ph,pd=entry['dimensions']
@@ -147,6 +148,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['limitations'].append('Prefab placements are semantic estimates, not evidence that a specific vehicle or decoration existed there. Native block details are retained at 1 m/block; unsuitable assets are skipped.')
     scene['limitations'].append('Cars are fitted to approximately 2 m physical width and aligned to roads. Resized/diagonal variants retain sampled source blocks but omit fixed-size entity decorations and sign text; their transforms are recorded. Other detailed prefabs require 1 m/block. Native regional trees and props remain enabled.')
     scene['limitations'].append('Pedestrians are sparse decorative armour stands with dyed outfits, not skinned Steve/Alex NPCs. Small stands are used at reduced world scale; the preview approximates their armour and poses.')
+    scene['limitations'].extend(scene['map_data_status'].get('warnings',[]))
     if request['meters_per_block']>1:
         scene['limitations'].append('At 2–3 m/block narrow alleys, windows and doors cannot retain metre-scale detail. Sub-block gaps are reported, not artificially widened.')
     scene['objects_enabled']=1/float(request.get('meters_per_block',1))>=.3
@@ -165,7 +167,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         vehicle_count_method='Custom additions only; native Arnis vehicles are not counted',photo_dressed_buildings=0,photos_used=0,
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
     if not scene['objects_enabled']:scene['stats'].update(building=0,road=0)
-    progress(80,'model','Meshing actual Arnis blocks, stairs, slabs, walls and panes for the preview and OBJ')
+    progress(80,'preview','Building the complete 3D preview and model export')
     mesh=export_block_mesh(blocks,palette,output,entities=native.get('entities',[]),origin=native['origin'])
     scene['render_mesh']={'file':'world-mesh.bin','format':mesh['format'],'triangles':mesh['triangles'],'limited':mesh['preview_limited']}
     scene['limitations'].append('Browser/OBJ previews read the final blocks and item-frame positions. Materials, special models and framed artwork use flat-colour approximations; resource-pack textures and other entity artwork remain in the native world.')
@@ -195,7 +197,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     report={'name':scene['name'],'edition':'Minecraft Java','target_version':native['version'],'data_version':native['data_version'],
         'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> OSM-guided prefab/gap layer -> final Java Anvil -> exact-state Sponge schematic and preview',
         'bbox':bbox,'meters_per_block':request['meters_per_block'],'blocks_per_meter':scale_info['blocks_per_meter'],'scale':scale_info,'source':scene['data_attribution'],
-        'bounds':scene['bounds'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
+        'bounds':scene['bounds'],'map_data_status':scene['map_data_status'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
         'prefabs':prefabs,'population':population,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'terrain_integrity':terrain_integrity,'world_patch':patched,'promotion_cleanup':promotions,
         'before_after':{'native_before_layer':native_baseline,'final_after_layer':{'non_air_blocks':non_air,'used_block_states':len(state_counts),
             'custom_prefabs':prefabs['placed'],'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}},

@@ -230,7 +230,11 @@ function setupPreview(){
 }
 async function renderScene(scene,meshUrl=null){
   state.scene=scene;$('preview-loading').hidden=true;
-  $('scene-name').textContent=scene.name||'Generated neighbourhood';$('scene-source').textContent=scene.source==='demo'?'SAMPLE WORLD':'LIVE MAP DATA';
+  $('scene-name').textContent=scene.name||'Generated neighbourhood';
+  const mapStatus=scene.map_data_status||{};
+  $('scene-source').textContent=mapStatus.status==='unavailable'?'TERRAIN ONLY':mapStatus.status==='partial'?'PARTIAL MAP':mapStatus.status==='stale_cache'?'SAVED MAP':scene.source==='demo'?'SAMPLE WORLD':'MAP DATA';
+  $('map-data-warning').hidden=!mapStatus.warnings?.length;
+  $('map-data-warning').textContent=(mapStatus.warnings||[]).join(' ');
   $('export-target-version').textContent=`${scene.target_version||'1.20.4'} world export`;
   $('import-target-version').textContent=scene.target_version||'1.20.4';
   $('scene-dimensions').textContent=`${scene.bounds.width} × ${scene.bounds.depth} blocks`;

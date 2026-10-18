@@ -110,62 +110,11 @@ def parse_location(value: str):
     return {"lat": lat, "lon": lon}
 
 
-def fetch_osm(bbox, cache_dir: Path):
-    validate_bbox(bbox)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(json.dumps([OSM_QUERY_VERSION, bbox]).encode()).hexdigest()[:24]
-    cached = cache_dir / f"osm-{key}.json"
-    if cached.exists() and time.time() - cached.stat().st_mtime < 86400:
-        return json.loads(cached.read_text(encoding="utf-8"))
-    w, s, e, n = bbox
-    area = f"({s},{w},{n},{e})"
-    query = '[out:json][timeout:35];(' + ''.join(f'{tag}{area};' for tag in OSM_SELECTORS) + ');out geom;'
-    errors = []
-    with httpx.Client(headers=HEADERS, timeout=45, follow_redirects=False) as client:
-        for endpoint in OVERPASS:
-            try:
-                with client.stream("POST", endpoint, data={"data": query}) as response:
-                    response.raise_for_status()
-                    parts, total = [], 0
-                    for chunk in response.iter_bytes():
-                        total += len(chunk)
-                        if total > 32 * 1024 * 1024:
-                            raise ValueError("Map response is too large. Choose a smaller area.")
-                        parts.append(chunk)
-                data = json.loads(b''.join(parts))
-                if data.get("remark"):
-                    raise ValueError("Map service could not complete this area: " + data["remark"][:160])
-                if not isinstance(data.get("elements"), list) or len(data["elements"]) > 50000:
-                    raise ValueError("Map response is invalid or too dense. Choose a smaller area.")
-                data = select_osm_features(data)
-                data["realityforge_source"] = "OpenStreetMap contributors (ODbL), Overpass API"
-                cached.write_text(json.dumps(data), encoding="utf-8")
-                return data
-            except (httpx.HTTPError, ValueError) as exc:
-                errors.append(str(exc)[:180])
-        # Small-area recovery only, never tile or bulk-download the editing API.
-        # OSM includes way nodes; the semantic importer resolves these references.
-        if max(bbox_dimensions(bbox)) <= 251:
-            try:
-                with client.stream("GET", "https://api.openstreetmap.org/api/0.6/map.json",
-                                   params={"bbox": ",".join(str(v) for v in bbox)}) as response:
-                    response.raise_for_status()
-                    parts, total = [], 0
-                    for chunk in response.iter_bytes():
-                        total += len(chunk)
-                        if total > 16 * 1024 * 1024:
-                            raise ValueError("Small-area map fallback exceeded its download budget.")
-                        parts.append(chunk)
-                data = json.loads(b''.join(parts))
-                if not isinstance(data.get("elements"), list) or len(data["elements"]) > 50000:
-                    raise ValueError("Small-area fallback is too dense.")
-                data = select_osm_features(data)
-                data["realityforge_source"] = "OpenStreetMap contributors (ODbL), small-area OSM API fallback"
-                cached.write_text(json.dumps(data), encoding="utf-8")
-                return data
-            except (httpx.HTTPError, ValueError) as exc:
-                errors.append(str(exc)[:180])
-    raise RuntimeError("Live map data is unavailable. Retry later or explicitly choose Offline demo. " + " / ".join(errors))
+def fetch_osm(bbox, cache_dir: Path, progress=lambda *args: None):
+    # Both engines share resilient complete inputs. Filter only the compatibility
+    # scene in memory; never poison the native cache with a reduced feature set.
+    from .arnis_osm import fetch_arnis_osm
+    return select_osm_features(fetch_arnis_osm(bbox, cache_dir, progress))
 
 
 def fetch_elevation(bbox, cache_dir: Path, grid_size=25):

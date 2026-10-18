@@ -92,6 +92,7 @@ input[type=checkbox]{accent-color:#bde27b;width:15px;height:15px;flex-shrink:0}
 .pipeline-title>span{font-size:10px}
 .pipeline-step{font-size:11px}
 .pipeline-step small{font-size:10px;line-height:1.4;color:#8ca1a9}
+.map-data-warning{padding:14px 18px;border:1px solid #756440;border-radius:10px;background:#28271e;color:#e8d4a4;font-size:12px;line-height:1.6}
 .workspace-note{font-size:11px;color:#90a5ab;gap:9px;padding:0 3px}
 .workspace-note p{line-height:1.7;max-width:none}
 .workspace-note>span{display:none}

@@ -28,7 +28,8 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
     demo = request.get("source") == "demo"
     warnings = []
     progress(8, "geography", "Loading synthetic demo geometry" if demo else "Fetching real streets, footprints and green spaces")
-    osm = demo_osm(bbox) if demo else fetch_osm(bbox, cache)
+    osm = demo_osm(bbox) if demo else fetch_osm(bbox, cache, progress)
+    warnings.extend(osm.get('osm_retrieval',{}).get('warnings',[]))
     elevation = None
     if request.get("terrain") and not demo:
         progress(20, "terrain", "Sampling public terrain elevation tiles")
@@ -44,6 +45,7 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
     scene["source"] = "demo" if demo else "live"
     scene["target_version"] = "1.20.4"
     scene["data_attribution"] = osm["realityforge_source"]
+    scene["map_data_status"] = osm.get('osm_retrieval',{'status':'provided','complete':True,'warnings':[]})
     scene["scale"] = scale_metadata(bbox, scene["meters_per_block"])
     scene["blocks_per_meter"] = scene["scale"]["blocks_per_meter"]
     scene.setdefault("limitations", []).extend(warnings)
@@ -70,7 +72,7 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
         "name": scene["name"], "edition": "Minecraft Java", "target_version": "1.20.4", "data_version": 3700,
         "pipeline": metadata["pipeline"], "bbox": bbox, "meters_per_block": request.get("meters_per_block", 1),
         "blocks_per_meter": scene["blocks_per_meter"], "scale": scene["scale"],
-        "source": scene["data_attribution"], "terrain": scene["terrain"].get("source", "Flat approximation"),
+        "source": scene["data_attribution"], "map_data_status": scene["map_data_status"], "terrain": scene["terrain"].get("source", "Flat approximation"),
         "bounds": scene["bounds"], "statistics": {**scene.get("stats", {}), "non_air_blocks": non_air, "palette_size": len(palette)},
         "photo_count": len(request.get("photos", [])), "limitations": scene["limitations"],
         "tree_placement": scene.get("tree_placement", []),

@@ -145,8 +145,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         "Overture and Mapillary photo facades are disabled for this OSM-only integration. Other generation uses upstream Arnis functionality.",
         "Schematic exports preserve selected-area block states and entity NBT. Native world biomes, lighting, scheduled ticks, maps, resource packs and datapacks remain in the Java-world export.",
         "Minecraft client loading has not been verified."]
-    scene['limitations'].append('Prefab placements are semantic estimates, not evidence that a specific vehicle or decoration existed there. Native block details are retained at 1 m/block; unsuitable assets are skipped.')
-    scene['limitations'].append('Cars are fitted to approximately 2 m physical width and aligned to roads. Resized/diagonal variants retain sampled source blocks but omit fixed-size entity decorations and sign text; their transforms are recorded. Other detailed prefabs require 1 m/block. Native regional trees and props remain enabled.')
+    scene['limitations'].append('Prefab placements are semantic estimates, not evidence that a specific vehicle or decoration existed there. Original car dimensions and details are retained at every supported scale; unsuitable assets are skipped.')
+    scene['limitations'].append('Cars use the original local schematics without resizing or arbitrary-angle voxel rotation. Blocks, states and decorative NBT are retained. Complete stock Arnis cars are removed by fingerprints in mapped parking; other native props stay enabled. Only roads within 20 degrees of a quarter-turn and wide enough for the original car can accept it. Other detailed prefabs require 1 m/block.')
     scene['limitations'].append('Pedestrians are sparse decorative armour stands with dyed outfits, not skinned Steve/Alex NPCs. Small stands are used at reduced world scale; the preview approximates their armour and poses.')
     scene['limitations'].extend(scene['map_data_status'].get('warnings',[]))
     if request['meters_per_block']>1:

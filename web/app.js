@@ -42,7 +42,7 @@ function updateLocation(fit=false) {
   $('area-summary').textContent=`${(width*depth/1e6).toFixed(2)} km²`;
   const reference=`100 real metres → ${Number((100/scale).toFixed(1))} blocks. `;
   const detail=engine==='arnis'&&scale>=4?'Terrain overview; buildings and roads are omitted.':scale>1?'Smaller build; narrow gaps and architectural details lose resolution.':scale<1?'Double-size build; finer street and building geometry.':'True 1:1 scale; full custom-build detail.';
-  const prefabs=engine==='arnis'&&scale!==1?(scale>=4?' Custom builds are skipped.':' Cars adapt to this scale; other custom builds require 1:1.'):'';
+  const prefabs=engine==='arnis'&&scale!==1?(scale>=4?' Custom builds are skipped.':' Cars keep their original block size; narrow roads may not fit them. Other custom builds require 1:1.'):'';
   const fitting=scale!==state.preferredScale?` Area fitted to ${scaleLabel(scale)} to stay within 1024 blocks. Select a smaller area to restore ${scaleLabel(state.preferredScale)}.`:'';
   $('scale-note').textContent=reference+detail+prefabs+fitting;
   $('google-map-link').href=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
@@ -454,7 +454,7 @@ $('annotation-kind').onchange=updateAnnotationControls;
 $('clear-annotations').onclick=()=>{state.annotations=[];renderAnnotations();};
 $('generation-engine').onchange=()=>{const geographic=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!geographic;$('engine-explanation').textContent=geographic?'Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.':'Photo-guided materials and manual scene edits, with simpler building geometry. Exports to Java 1.20.4.';updateLocation();};
 setupPreview();initializeMap();updateLocation();updateAnnotationControls();renderAnnotations();
-try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local server online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} custom builds. Cars adapt to scale; other builds require 1:1. Regional trees adapt to your location.`;const demo=await api('/api/demo');renderScene(demo.scene);
+try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local server online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} custom builds. Cars retain their original schematic details and size; narrow roads may not fit them. Other builds require 1:1. Regional trees adapt to your location.`;const demo=await api('/api/demo');renderScene(demo.scene);
   const previous=sessionStorage.getItem('realityforge-job');if(previous){
     const job=await api(`/api/jobs/${previous}`);
     if(['complete','running','queued'].includes(job.status)){

@@ -17,3 +17,5 @@ Technical format reference: Sponge Schematic Specification v2, https://github.co
 The public Toronto OSM fixture in tests/fixtures/toronto-osm.json is © OpenStreetMap contributors, ODbL, fetched for the bounded City Hall validation area.
 
 User-supplied local references: free-treebundle-5-trees.zip (five individual Sponge v3 oak-style trees) and sampletree.schem (Sponge v2 display/collection). The bundle includes no licence document; original references are not redistributed in source. The optional gitignored local configuration points to the supplied ZIP. Generated local examples may include resized geometry. Source DataVersion3955 is not treated as proof of Java1.20.4 compatibility; imported states are limited to supported tree block names.
+
+Removal-only stock-car fingerprints in third_party/arnis-notices/native-car-masks.json are derived from the pinned Arnis car schematics and its block-name substitutions. Upstream asset credits and licences remain in that directory; these fingerprints do not contain the user-supplied car collection.

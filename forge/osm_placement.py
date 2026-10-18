@@ -11,12 +11,14 @@ import nbtlib as n
 import numpy as np
 from shapely import LineString, Point, Polygon, STRtree, box, contains_xy, prepare
 from shapely.ops import polygonize, unary_union
+from shapely.affinity import translate
 
 from .arnis_osm import normalized_osm
 from .prefab_catalog import library_root, load_catalog
 from .prefab_formats import read_prefab, rotate_prefab
 from .scaling import arnis_spans
 from .vehicle_prefabs import road_vehicle
+from .native_cars import remove_stock_cars
 
 EMPTY=Polygon()
 SOILS={'grass_block','dirt','coarse_dirt','podzol','mycelium','sand','red_sand','gravel','mud','clay','snow_block','moss_block','dirt_path'}
@@ -204,7 +206,8 @@ def _candidates(layers,extent=None):
         if t.get('railway')=='tram' and g.geom_type=='LineString' and g.length>35/scale:
             yield {'kind':'streetcar','point':g.interpolate(g.length/2),'source':feature['id'],'heading':_heading(feature,g.interpolate(g.length/2)),'snap':0,'tags':t,'traffic':True}
     # Offer street traffic before parking, so parking lots cannot consume all
-    # car slots. One candidate per ~120 m, away from junctions and crossings.
+    # car slots. Offer opportunities every 18 m; density and collision checks
+    # decide which fit. Try both lanes and the centre for intact large builds.
     for road in sorted(layers.roads,key=lambda r:r['id']):
         line=road['geometry']
         if extent is not None:
@@ -216,13 +219,15 @@ def _candidates(layers,extent=None):
                 lines=[g for g in getattr(line,'geoms',[]) if g.geom_type=='LineString']
             else:lines=[line]
         else:lines=[line]
-        if road['tags'].get('highway') in {'service','track'}:continue
+        if road['tags'].get('highway')=='track':continue
         for line in lines:
-            for distance in np.arange(30/scale,line.length-15/scale,120/scale):
+            for distance in np.arange(8/scale,line.length-5/scale,18/scale):
                 point=line.interpolate(distance);heading=_heading(road,point)
-                angle=math.radians(heading);offset=road['width']/4
-                point=Point(point.x-math.sin(angle)*offset,point.y+math.cos(angle)*offset)
-                yield {'kind':'vehicle','point':point,'source':road['id'],'heading':heading,'snap':2/scale,'tags':{},'traffic':True}
+                angle=math.radians(heading)
+                for offset in (road['width']/4,-road['width']/4,0):
+                    lane=Point(point.x-math.sin(angle)*offset,point.y+math.cos(angle)*offset)
+                    yield {'kind':'vehicle','point':lane,'source':road['id'],'heading':heading+(180 if offset<0 else 0),
+                           'snap':max(2,2/scale),'tags':{},'traffic':True}
             if road['width']*scale>=8 and road['tags'].get('highway') in {'residential','unclassified','tertiary'}:
                 for distance in np.arange(70/scale,line.length-20/scale,180/scale):
                     point=line.interpolate(distance);heading=_heading(road,point);angle=math.radians(heading)
@@ -258,6 +263,8 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
         report['skipped']={'requires_1_m_per_block':len(catalog['assets'])};return blocks,report,[],[]
     groups={}
     for item in catalog['assets']:groups.setdefault(item['kind'],[]).append(item)
+    report['native_cars']=remove_stock_cars(blocks,palette,layers,changed_columns,
+        enabled=any((root/item['path']).is_file() for item in groups.get('vehicle',[])))
     surfaces=ground_heights(blocks,palette);names=[s.removeprefix('minecraft:').split('[')[0] for s in palette]
     soft=np.array([name in SOFT or name.endswith(('_tulip','_sapling')) for name in names])
     water=np.array([name=='water' for name in names])
@@ -266,13 +273,18 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
         if 'Pos' in entity:
             ex,ey,ez=map(float,entity['Pos'])
             occupied.append(Point(ex-native['origin'][0],ez-native['origin'][2]).buffer(.6))
-    added_bes=[];added_entities=[];skipped=Counter();kinds=Counter();loaded={}
+    added_bes=[];added_entities=[];skipped=Counter();kinds=Counter();loaded={};footprints={};vehicles={};buffers={}
     building_clearance=layers.building_area.buffer(.35)
     road_clearance=layers.road_area.buffer(.25)
     sidewalk_clearance=layers.walk_area.buffer(.5)
     for geometry in (building_clearance,road_clearance,sidewalk_clearance,layers.water,layers.parks,layers.road_area,layers.parking,layers.intersections):prepare(geometry)
-    area=blocks.shape[1]*blocks.shape[2]*layers.scale**2;max_total=min(160,max(6,int(area//1200)));traffic_limit=min(20,max(1,int(area//12000)))
-    vehicle_limit=min(45,max(2,int(sum(r['geometry'].length for r in layers.roads)*layers.scale/100+layers.parking.area*layers.scale**2/350)))
+    area=blocks.shape[1]*blocks.shape[2]*layers.scale**2;max_total=min(200,max(6,int(area//1000)))
+    extent=box(0,0,blocks.shape[2],blocks.shape[1])
+    road_metres=sum(r['geometry'].intersection(extent).length for r in layers.roads)*layers.scale
+    traffic_limit=min(100,max(2,int(road_metres/45)))
+    vehicle_limit=min(140,max(4,traffic_limit+int(layers.parking.intersection(extent).area*layers.scale**2/500)))
+    report.update(vehicle_policy='Original local car schematics; lossless quarter-turns only; no procedural car fallback',
+                  traffic_limit=traffic_limit,vehicle_limit=vehicle_limit)
     x0,y0,z0=native['origin'];w,s,e,north=bbox;project=projection(bbox,layers.scale);sx,sz=project(e,s)
     for candidate in _candidates(layers,box(0,0,blocks.shape[2],blocks.shape[1])):
         kind=candidate['kind'];choices=groups.get(kind,[])
@@ -300,33 +312,49 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
             # Author axes are retained, not guessed from the destination road.
             target=round(angle/90)%4
             error=abs((angle-target*90+180)%360-180)
-            if kind in {'bus','streetcar'} and error>20:
+            if kind in {'vehicle','bus','streetcar'} and error>20:
                 last_reason='road_angle_incompatible_with_lossless_90_degree_rotation';continue
             turns=(target-(1 if record.get('forward_axis')=='z' else 0))%4
             if kind not in {'vehicle','bus','streetcar','bus_stop','street_lamp'}:turns=_seed(record['id']+candidate['source'])%4
             transform={'resampled':False}
             if kind=='vehicle':
-                try:asset,transform=road_vehicle(original,record,layers.scale,angle)
+                try:
+                    key=(record['id'],turns)
+                    if key not in vehicles:vehicles[key]=road_vehicle(original,record,layers.scale,angle)
+                    asset,metadata=vehicles[key]
+                    transform={**metadata,'road_alignment_error_degrees':round(error,2)}
                 except ValueError as exc:last_reason=str(exc);continue
             else:asset=rotate_prefab(original,turns)
             h,d,width=asset.blocks.shape
+            if kind=='vehicle':
+                footprint_key=(record['id'],transform['rotation_turns'])
+                if footprint_key not in footprints:
+                    footprints[footprint_key]=union(box(cx,cz,cx+1,cz+1) for cz,cx in np.argwhere((asset.blocks!=0).any(axis=0)))
+                    buffers[footprint_key]=footprints[footprint_key].buffer(1)
+                fz,fx=np.where((asset.blocks!=0).any(axis=0))
             offsets=[(0,0)]
             if candidate.get('snap'):
                 radius=int(candidate['snap']);offsets += sorted([(dx,dz) for dx in range(-radius,radius+1) for dz in range(-radius,radius+1) if 0<dx*dx+dz*dz<=radius**2],key=lambda p:(p[0]**2+p[1]**2,p))
             for dx,dz in offsets:
                 x=round(candidate['point'].x-width/2)+dx;z=round(candidate['point'].y-d/2)+dz
-                footprint=union(box(x+cx,z+cz,x+cx+1,z+cz+1) for cz,cx in np.argwhere((asset.blocks!=0).any(axis=0))) if kind=='vehicle' else box(x,z,x+width,z+d)
                 if x<0 or z<0 or x+width>blocks.shape[2] or z+d>blocks.shape[1]:last_reason='outside_selected_area';continue
+                if kind=='vehicle':
+                    allowed=layers.road_area if candidate.get('traffic') else layers.parking
+                    if not contains_xy(allowed,x+fx+.5,z+fz+.5).all():
+                        last_reason='road_parking_or_intersection_clearance';continue
+                    footprint=translate(footprints[footprint_key],xoff=x,yoff=z)
+                    clearance=translate(buffers[footprint_key],xoff=x,yoff=z)
+                else:
+                    footprint=box(x,z,x+width,z+d);clearance=footprint.buffer(1)
                 if building_clearance.intersects(footprint):last_reason='building_collision';continue
-                if any(footprint.buffer(1).intersects(other) for other in occupied):last_reason='prefab_spacing';continue
+                if any(clearance.intersects(other) for other in occupied):last_reason='prefab_spacing';continue
                 if kind in {'vehicle','bus','streetcar'}:
                     allowed=layers.tram_area if kind=='streetcar' else layers.road_area if candidate.get('traffic') else layers.parking
                     if kind=='vehicle':
-                        fz,fx=np.where((asset.blocks!=0).any(axis=0))
                         # Roads occupy discrete cells, as does the car. Test
                         # occupied cell centres, then actual paving below;
                         # continuous cell corners falsely reject diagonal roads.
-                        fits=contains_xy(allowed,x+fx+.5,z+fz+.5).all()
+                        fits=True # Occupied-cell check already passed above.
                     else:fits=allowed.covers(footprint)
                     if not fits or layers.intersections.intersects(footprint):last_reason='road_parking_or_intersection_clearance';continue
                 elif kind=='boat':

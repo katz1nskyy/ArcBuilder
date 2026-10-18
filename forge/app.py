@@ -21,6 +21,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .geography import DEMO_CENTER, centered_bbox, demo_osm, parse_location, validate_bbox
+from .geocoding import GeocodingUnavailable, search_addresses
 from .photos import analyze_photo, extract_photo_metadata
 from .pipeline import generate
 from .scene import build_scene
@@ -140,6 +141,10 @@ class LocationRequest(BaseModel):
     value: str = Field(min_length=1, max_length=4000)
 
 
+class AddressSearchRequest(BaseModel):
+    query: str = Field(min_length=3, max_length=250)
+
+
 def identifier(value):
     if not re.fullmatch(r"[a-f0-9]{32}", value):
         raise HTTPException(404, "Not found")
@@ -205,6 +210,16 @@ def location(payload: LocationRequest):
         return parse_location(payload.value)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/location/search")
+def address_search(payload: AddressSearchRequest):
+    try:
+        return {"results": search_addresses(payload.query)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except GeocodingUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 @app.post("/api/photos")

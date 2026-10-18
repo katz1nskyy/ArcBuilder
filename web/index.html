@@ -43,6 +43,11 @@
           <section class="config-section location-section">
             <div class="section-heading"><h2><span class="step-number">01</span>Choose a place</h2><span class="section-tag">MAP DATA</span></div>
             <label class="field-label" for="world-name">World name</label><input id="world-name" name="name" value="My neighbourhood" maxlength="70" required>
+            <label class="field-label" for="address-search">Search address or place</label>
+            <div class="inline-input address-search-bar"><input id="address-search" type="text" placeholder="100 Queen St W, Toronto" maxlength="250" autocomplete="off" aria-describedby="address-search-status"><button type="button" id="search-address" class="button button-outline">Search</button></div>
+            <p id="address-search-status" class="helper" role="status" aria-live="polite">Enter an address, landmark or city, then choose a result.</p>
+            <div id="address-results" class="address-results" aria-label="Address search results" hidden></div>
+            <p class="helper address-attribution">Search: <a href="https://photon.komoot.io/" target="_blank" rel="noopener noreferrer">Photon</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></p>
             <div class="map-wrap"><div id="map" role="region" aria-label="Location map, click to set the centre or place a selected annotation"></div><span class="map-hint" id="map-click-hint">Click the map to move your area</span><span id="map-offline" class="map-offline" hidden>Map tiles unavailable. Coordinates still work.</span></div>
             <div class="coordinate-row"><label>Latitude<input id="latitude" type="number" value="43.6532" step="any" min="-85" max="85" required></label><label>Longitude<input id="longitude" type="number" value="-79.3832" step="any" min="-180" max="180" required></label></div>
             <label class="field-label" for="coverage">Area width <span>A square centred on your pin</span></label>

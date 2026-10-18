@@ -8,6 +8,8 @@ Install Python 3.11+, then run `npm run dev` or double-click `start.bat`. Open h
 
 Select **Arnis Rust · Java 1.21.4**, choose an area, optionally enable terrain and building interiors, then generate. Downloads include the native Java world ZIP, an exact-block-state `.schem`, actual-block OBJ/MTL, `scene.json` and a generation report. The browser renders actual Arnis-generated blocks with stair/slab/wall/fence/pane shapes.
 
+Use **Search address or place** above the map to find an address, landmark or city. Press Enter or Search, then choose a match to move the pin; the selected area width stays the same. Searches require internet access and use [Photon](https://github.com/komoot/photon) with OpenStreetMap data. Requests are submitted only on demand, limited to one per second and cached locally in memory for one hour. For a private Photon server, set `REALITYFORGE_GEOCODER_URL` to its `/api/` endpoint before starting RealityForge. Search coverage depends on OpenStreetMap; coordinates and Google Maps coordinate links remain available.
+
 ```powershell
 npm run dev
 .\.venv\Scripts\python.exe -m forge generate --engine arnis --terrain --interior --bbox=-79.3847,43.6521,-79.3817,43.6543 --name "My neighbourhood" --output data\my-arnis-world

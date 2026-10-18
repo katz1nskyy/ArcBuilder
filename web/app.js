@@ -61,6 +61,39 @@ function initializeMap(){
   updateLocation(true);
 }
 
+let addressSearchVersion=0, addressSearchPending=false;
+function clearAddressResults(){
+  $('address-results').replaceChildren();$('address-results').hidden=true;
+}
+async function searchAddress(){
+  if(state.busy||addressSearchPending)return;
+  const query=$('address-search').value.trim();
+  clearAddressResults();
+  if(query.length<3){$('address-search-status').textContent='Enter at least 3 characters, including the city if possible.';return;}
+  const version=++addressSearchVersion;
+  addressSearchPending=true;$('search-address').disabled=true;$('search-address').textContent='Searching…';
+  $('address-search-status').textContent='Searching addresses…';
+  try{
+    const {results}=await post('/api/location/search',{query});
+    if(version!==addressSearchVersion)return;
+    $('address-search-status').textContent=results.length?`${results.length} ${results.length===1?'match':'matches'}. Choose a location below.`:'No matches. Try adding the city, region or postcode.';
+    for(const result of results){
+      const button=document.createElement('button');button.type='button';button.textContent=result.label;
+      button.onclick=()=>{
+        if(state.busy){toast('Wait for world generation to finish before moving the area.');return;}
+        $('latitude').value=result.lat.toFixed(7);$('longitude').value=result.lon.toFixed(7);
+        $('use-bbox').checked=false;setSource('live');updateLocation(true);
+        $('address-search').value=result.label.slice(0,250);clearAddressResults();
+        $('address-search-status').textContent=`Selected: ${result.label}`;
+        toast('Map moved to your selected address.');
+      };
+      $('address-results').append(button);
+    }
+    $('address-results').hidden=!results.length;
+  }catch(error){if(version===addressSearchVersion)$('address-search-status').textContent=error.message;}
+  finally{addressSearchPending=false;$('search-address').disabled=false;$('search-address').textContent='Search';}
+}
+
 function updateAnnotationControls(){
   const kind=$('annotation-kind').value;
   for(const element of document.querySelectorAll('[data-annotation-kind]'))element.hidden=element.dataset.annotationKind!==kind;
@@ -332,6 +365,9 @@ async function pollJob(id){
 }
 
 $('world-form').addEventListener('submit',generate);
+$('search-address').onclick=searchAddress;
+$('address-search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchAddress();}else if(event.key==='Escape'){clearAddressResults();}});
+$('address-search').addEventListener('input',()=>{addressSearchVersion++;clearAddressResults();$('address-search-status').textContent='Enter an address, landmark or city, then choose a result.';});
 for(const id of ['latitude','longitude','coverage','resolution','use-bbox','bbox-west','bbox-south','bbox-east','bbox-north'])$(id).addEventListener('change',()=>{if(id==='coverage'){state.size=Math.max(50,Math.min(5000,Number($('coverage').value)));$('coverage').value=state.size;}if(id==='resolution')state.preferredScale=Number($('resolution').value);if(['latitude','longitude'].includes(id))setSource('live');updateLocation(true);});
 document.querySelectorAll('[data-coverage]').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('[data-coverage]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});

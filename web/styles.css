@@ -7,6 +7,14 @@
 .photo-card{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid #354147}.photo-card>img{width:54px;height:62px;object-fit:cover;border-radius:5px}.photo-info{min-width:0}.photo-info>strong{display:block;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-info .helper{margin:2px 0 6px}.photo-info select{height:29px;padding:3px 5px}.photo-remove{border:0;background:none;color:#b7c6ab;font-size:9px;padding:4px 0}.photo-fields{display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr .7fr;gap:6px}.photo-fields label{font-size:9px;color:#a1b0b5}.photo-fields input{font-size:10px;height:30px;margin-top:3px}.viewport>canvas{display:block;position:absolute;inset:0}.viewport-topline,.preview-footer,.compass{pointer-events:none}
 
 /* Expanded semantic-scene controls keep the existing dark/lime design. */
+.address-search-bar input{min-width:0;flex:1}
+.address-search-bar .button{flex-shrink:0}
+.address-results{display:grid;gap:4px;max-height:210px;overflow:auto;margin:9px 0}
+.address-results[hidden]{display:none}
+.address-results button{border:1px solid #3c4d43;border-radius:5px;background:#202d28;color:#d2dfc8;padding:10px;text-align:left;font:inherit;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.address-results button:hover,.address-results button:focus-visible{background:#34452f;border-color:#a8ca72;outline:2px solid #a8ca72;outline-offset:-2px}
+.address-attribution{margin:5px 0 12px}
+.address-attribution a{text-decoration:underline}
 .photo-card .photo-controls{grid-column:1/-1;min-width:0}
 .annotation-editor .detail-content{display:grid;gap:8px}
 .annotation-editor .field-label{margin-top:9px}

@@ -182,7 +182,10 @@ def health():
 @app.get("/api/prefabs")
 def prefab_status():
     from .prefab_catalog import load_catalog
-    catalog = load_catalog()
+    try:
+        catalog = load_catalog()
+    except (OSError, ValueError, KeyError, TypeError):
+        catalog = {"assets": [], "skipped": ["Invalid local library; native Arnis generation remains available."]}
     return {"available": len(catalog["assets"]), "skipped": len(catalog.get("skipped", [])),
             "regional_trees": "Arnis automatically selects its embedded regional/ecoregion tree packs."}
 

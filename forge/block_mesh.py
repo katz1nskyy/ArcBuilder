@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import struct
+import itertools
 from array import array
 from functools import lru_cache
 from pathlib import Path
@@ -67,17 +68,50 @@ def block_boxes(state):
                 'west':(0,0,.4375,.5,1,.5625),'east':(.5,0,.4375,1,1,.5625)}[direction])
         return tuple(boxes)
     if name.endswith('_carpet'):return ((0,0,0,1,.0625,1),)
+    if name=='lily_pad':return ((0,.015625,0,1,.03125,1),)
+    if name in {'vine','glow_lichen','sculk_vein'}:
+        faces={'north':(0,0,0,1,1,.03125),'south':(0,0,.96875,1,1,1),
+            'west':(0,0,0,.03125,1,1),'east':(.96875,0,0,1,1,1),
+            'up':(0,.96875,0,1,1,1),'down':(0,0,0,1,.03125,1)}
+        return tuple(bounds for key,bounds in faces.items() if p.get(key)=='true')
+    if name.endswith('_button'):
+        thickness=.0625 if p.get('powered')=='true' else .125
+        if p.get('face')=='floor':return ((.3125,0,.375,.6875,thickness,.625),)
+        if p.get('face')=='ceiling':return ((.3125,1-thickness,.375,.6875,1,.625),)
+        return ({'north':(.3125,.375,1-thickness,.6875,.625,1),'south':(.3125,.375,0,.6875,.625,thickness),
+            'east':(0,.375,.3125,thickness,.625,.6875),'west':(1-thickness,.375,.3125,1,.625,.6875)}.get(p.get('facing','north')),)
+    if name.endswith(('_head','_skull')):
+        if '_wall_' in name:
+            return ({'north':(.25,.25,.5,.75,.75,1),'south':(.25,.25,0,.75,.75,.5),
+                'east':(0,.25,.25,.5,.75,.75),'west':(.5,.25,.25,1,.75,.75)}.get(p.get('facing','north')),)
+        return ((.25,0,.25,.75,.5,.75),)
+    if name in {'lantern','soul_lantern'}:
+        shift=.1875 if p.get('hanging')=='true' else 0
+        return ((.3125,shift,.3125,.6875,.4375+shift,.6875),(.375,.4375+shift,.375,.625,.5+shift,.625),(.4375,.5+shift,.4375,.5625,.625+shift,.5625))
+    if name=='chain' or name=='end_rod':
+        a,b=(.40625,.59375) if name=='chain' else (.4375,.5625)
+        axis=p.get('axis') or ('x' if p.get('facing') in {'east','west'} else 'z' if p.get('facing') in {'north','south'} else 'y')
+        return ((0,a,a,1,b,b),) if axis=='x' else ((a,a,0,b,b,1),) if axis=='z' else ((a,0,a,b,1,b),)
+    if name=='flower_pot' or name.startswith('potted_'):
+        pot=((.3125,0,.3125,.6875,.375,.6875),)
+        return pot+((.2,.375,.46,.8,.95,.54),(.46,.375,.2,.54,.95,.8)) if name.startswith('potted_') else pot
+    if name in {'cauldron','water_cauldron','lava_cauldron','powder_snow_cauldron'}:
+        return ((0,0,0,1,.25,1),(0,.25,0,.125,1,1),(.875,.25,0,1,1,1),(.125,.25,0,.875,1,.125),(.125,.25,.875,.875,1,1))
+    if name.endswith(('_wall_sign','_wall_hanging_sign')):
+        return ({'north':(0,.25,.875,1,.75,1),'south':(0,.25,0,1,.75,.125),
+            'east':(0,.25,0,.125,.75,1),'west':(.875,.25,0,1,.75,1)}.get(p.get('facing','north')),)
     if name=='snow':return ((0,0,0,1,int(p.get('layers',1))/8,1),)
     if name in {'dirt_path','farmland'}:return ((0,0,0,1,.9375,1),)
     if name in {'water','lava'}:return ((0,0,0,1,.875,1),)
     if name.endswith('_trapdoor'):
         if p.get('open')!='true':return ((0,.8125 if p.get('half')=='top' else 0,0,1,1 if p.get('half')=='top' else .1875,1),)
-        return ((0,0,0,1,1,.1875),) if p.get('facing','north') in {'north','south'} else ((0,0,0,.1875,1,1),)
+        return ({'north':(0,0,.8125,1,1,1),'south':(0,0,0,1,1,.1875),
+            'east':(0,0,0,.1875,1,1),'west':(.8125,0,0,1,1,1)}[p.get('facing','north')],)
     if name.endswith('_door') or name.endswith('_fence_gate'):
         facing=p.get('facing','north');vertical=facing in {'north','south'}
         if p.get('open')=='true':vertical=not vertical
         return ((0,0,.4375,1,1,.625),) if vertical else ((.4375,0,0,.625,1,1),)
-    if name.endswith('torch') or name=='end_rod':return ((.4375,0,.4375,.5625,.75,.5625),)
+    if name.endswith('torch'):return ((.4375,0,.4375,.5625,.75,.5625),)
     if name.endswith('_bed'):return ((0,0,0,1,.5625,1),)
     if name in {'chest','trapped_chest','ender_chest'}:return ((.0625,0,.0625,.9375,.875,.9375),)
     if name.endswith('_pressure_plate'):return ((.0625,0,.0625,.9375,.0625,.9375),)
@@ -158,13 +192,45 @@ def voxel_faces(blocks,palette):
                     yield name,_face(axis,plane,row,col,bottom,right,sign)
 
 
-def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=2_000_000):
+def entity_faces(entities,origin,bounds):
+    """Vanilla item-frame positions and flat item/board approximations."""
+    for tag in entities:
+        if str(tag.get('id','')) not in {'minecraft:item_frame','minecraft:glow_item_frame'}:continue
+        anchor=[int(tag[k]) for k in ('TileX','TileY','TileZ')] if all(k in tag for k in ('TileX','TileY','TileZ')) else list(map(int,tag.get('block_pos',[])))
+        if len(anchor)!=3:continue
+        x,y,z=[anchor[i]-origin[i] for i in range(3)]
+        if not all(0<=v<b for v,b in zip((x,y,z),bounds)):continue
+        facing=int(tag.get('Facing',2));thin=.0625
+        boxes={2:(.125,.125,1-thin,.875,.875,1),3:(.125,.125,0,.875,.875,thin),
+            4:(1-thin,.125,.125,1,.875,.875),5:(0,.125,.125,thin,.875,.875),
+            0:(.125,1-thin,.125,.875,1,.875),1:(.125,0,.125,.875,thin,.875)}
+        board=boxes.get(facing,boxes[2]);parts=[]
+        if not bool(tag.get('Invisible',0)):parts.append(('oak_planks',board))
+        item=tag.get('Item',{});name=str(item.get('id','')).removeprefix('minecraft:')
+        if name:
+            # Frame artwork/resource-pack textures are not in this flat-colour
+            # renderer. Preserve geometry/placement and distinguish light items.
+            lo=list(board[:3]);hi=list(board[3:]);axis=2 if facing in (2,3) else 0 if facing in (4,5) else 1
+            for a in range(3):
+                if a!=axis:lo[a]+=.0625;hi[a]-=.0625
+            if facing in (2,4,0):lo[axis]-=.03125
+            else:hi[axis]+=.03125
+            parts.append(('gray_concrete' if name=='firework_star' else 'smooth_stone' if name=='filled_map' else name,tuple(lo+hi)))
+        for material,(x0,y0,z0,x1,y1,z1) in parts:
+            for axis,lo,hi,row,col,bottom,right in ((0,y+y0,y+y1,z+z0,x+x0,z+z1,x+x1),
+                (1,z+z0,z+z1,y+y0,x+x0,y+y1,x+x1),(2,x+x0,x+x1,y+y0,z+z0,y+y1,z+z1)):
+                yield material,_face(axis,lo,row,col,bottom,right,-1)
+                yield material,_face(axis,hi,row,col,bottom,right,1)
+
+
+def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=2_000_000,entities=(),origin=(0,0,0)):
     """Full-resolution OBJ plus compact material-batched browser mesh binary."""
     output=Path(output);batches={};faces=0;vertex=0;preview_triangles=0
     with (output/'scene.obj').open('w',encoding='utf8',newline='\n') as obj:
         obj.write('# Exact generated Arnis block positions; partial shapes approximated from block states\nmtllib scene.mtl\n')
         previous=None
-        for material,points in voxel_faces(blocks,palette):
+        faces_source=itertools.chain(voxel_faces(blocks,palette),entity_faces(entities,origin,(blocks.shape[2],blocks.shape[0],blocks.shape[1])))
+        for material,points in faces_source:
             faces+=1
             if material!=previous:obj.write(f'usemtl {material}\n');previous=material
             for point in points:obj.write('v '+' '.join(f'{float(v):g}' for v in point)+'\n')

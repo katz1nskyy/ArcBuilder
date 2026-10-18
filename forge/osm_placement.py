@@ -138,6 +138,7 @@ def preserve_building_gaps(blocks,palette,layers,changed_columns):
     resolution limitation; they cannot be truthfully represented as a new alley.
     """
     buildings=layers.buildings;stats={'detached_nearby_pairs':0,'connected_pairs_preserved':0,'sub_block_gap_pairs':0,'gap_columns_restored':0,'overhang_blocks_removed':0}
+    if layers.scale>=4:return {**stats,'skipped':'Upstream terrain-only scale; no building edits'}
     if len(buildings)<2:return stats
     shapes=[f['geometry'] for f in buildings];tree=STRtree(shapes);corridors=[]
     for i,a in enumerate(shapes):
@@ -229,8 +230,10 @@ def _candidates(layers):
 
 
 def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True,catalog_root=None):
-    catalog=load_catalog(catalog_root);root=Path(catalog_root or library_root())
-    report={'enabled':enabled,'available':len(catalog['assets']),'placed':0,'by_kind':{},'skipped':{},'placements':[],'library_skipped':catalog.get('skipped',[])}
+    try:catalog=load_catalog(catalog_root)
+    except (OSError,ValueError,KeyError,TypeError):catalog={'assets':[],'skipped':[{'reason':'Local prefab catalog is unavailable or invalid; native Arnis generation retained'}]}
+    root=Path(catalog_root or library_root())
+    report={'enabled':enabled,'available':len(catalog['assets']),'placed':0,'by_kind':{},'skipped':{},'placements':[],'library_skipped':catalog.get('skipped',[]),'credits':[]}
     if not enabled or not catalog['assets']:return blocks,report,[],[]
     if layers.scale!=1:
         report['skipped']={'requires_1_m_per_block':len(catalog['assets'])};return blocks,report,[],[]
@@ -239,7 +242,12 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
     surfaces=ground_heights(blocks,palette);names=[s.removeprefix('minecraft:').split('[')[0] for s in palette]
     soft=np.array([name in SOFT or name.endswith(('_tulip','_sapling')) for name in names])
     water=np.array([name=='water' for name in names])
-    occupied=[];added_bes=[];added_entities=[];skipped=Counter();kinds=Counter();loaded={}
+    occupied=[]
+    for entity in native.get('entities',[]):
+        if 'Pos' in entity:
+            ex,ey,ez=map(float,entity['Pos'])
+            occupied.append(Point(ex-native['origin'][0],ez-native['origin'][2]).buffer(.6))
+    added_bes=[];added_entities=[];skipped=Counter();kinds=Counter();loaded={}
     area=blocks.shape[1]*blocks.shape[2];max_total=min(160,max(6,area//1200));traffic_limit=min(20,max(1,area//10000))
     x0,y0,z0=native['origin'];w,s,e,north=bbox;project=projection(bbox,1);sx,sz=project(e,s)
     for candidate in _candidates(layers):
@@ -256,7 +264,9 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
         start=_seed((candidate['source'],candidate['point'].x,candidate['point'].y))%len(choices)
         ordered=choices[start:]+choices[:start];placed=False;last_reason='no_safe_fit'
         for record in ordered[:12]:
-            if record['id'] not in loaded:loaded[record['id']]=read_prefab(root/record['path'])
+            if record['id'] not in loaded:
+                try:loaded[record['id']]=read_prefab(root/record['path'])
+                except (OSError,ValueError,EOFError):last_reason='prefab_file_missing_or_incompatible';continue
             original=loaded[record['id']]
             angle=candidate['heading']
             # Author axes are retained, not guessed from the destination road.
@@ -264,7 +274,7 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
             error=abs((angle-target*90+180)%360-180)
             if kind in {'vehicle','bus','streetcar'} and error>20:
                 last_reason='road_angle_incompatible_with_lossless_90_degree_rotation';continue
-            turns=(target+(1 if record.get('forward_axis')=='z' else 0))%4
+            turns=(target-(1 if record.get('forward_axis')=='z' else 0))%4
             if kind not in {'vehicle','bus','streetcar','bus_stop','street_lamp'}:turns=_seed(record['id']+candidate['source'])%4
             asset=rotate_prefab(original,turns);h,d,width=asset.blocks.shape
             offsets=[(0,0)]
@@ -333,12 +343,17 @@ def apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,enabled=True
                     for keys in (('TileX','TileY','TileZ'),):
                         for key,delta in zip(keys,(x+x0,base+y0,z+z0)):
                             if key in tag:tag[key]=n.Int(int(tag[key])+delta)
+                    if 'block_pos' in tag and len(tag['block_pos'])==3:
+                        tag['block_pos']=n.IntArray([int(v)+delta for v,delta in zip(tag['block_pos'],(x+x0,base+y0,z+z0))])
                     added_entities.append(tag)
                 entry={'id':f"prefab/{len(report['placements'])}",'asset':record['id'],'name':record['name'],'kind':kind,
                     'source':'osm_prefab_estimate','osm_feature':candidate['source'],'confidence':.65,'position':[x,base,z],
                     'dimensions':[width,h,d],'rotation_degrees':turns*90,'resampled':False,
+                    'road_heading_degrees':round(angle,2) if kind in {'vehicle','bus','streetcar'} else None,
                     'lat':north-(north-s)*(z+d/2)/sz,'lon':w+(e-w)*(x+width/2)/sx,'blocks':int(mask.sum())}
                 report['placements'].append(entry);kinds[kind]+=1
+                credit={'asset':record['id'],'name':record['name'],'author':record.get('source',{}).get('author','Unknown'),'license':record.get('license','User-supplied local asset')}
+                if credit not in report['credits']:report['credits'].append(credit)
                 if candidate.get('traffic'):kinds['traffic']+=1
                 placed=True;break
             if placed:break

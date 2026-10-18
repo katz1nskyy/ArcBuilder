@@ -86,6 +86,17 @@ def _local_block_entity(original, position=None):
         messages = [str(tag.pop(f"Text{i}", nbtlib.String('""'))) for i in range(1,5)]
         tag["front_text"] = nbtlib.Compound({"messages":nbtlib.List[nbtlib.String](messages),"color":nbtlib.String("black"),"has_glowing_text":nbtlib.Byte(0)})
         tag["back_text"] = nbtlib.Compound({"messages":nbtlib.List[nbtlib.String](['""']*4),"color":nbtlib.String("black"),"has_glowing_text":nbtlib.Byte(0)})
+    for side in ('front_text','back_text'):
+        if side in tag and 'messages' in tag[side]:
+            messages=[]
+            for value in tag[side]['messages']:
+                if isinstance(value,str):
+                    text=str(value)
+                    try:json.loads(text)
+                    except ValueError:text=json.dumps(text)
+                else:text=json.dumps(value.unpack() if hasattr(value,'unpack') else value)
+                messages.append(text)
+            tag[side]['messages']=nbtlib.List[nbtlib.String](messages)
     for k, v in zip(("x", "y", "z"), position):
         tag[k] = nbtlib.Int(v)
     return tag
@@ -177,16 +188,51 @@ def decode_prefab(raw: bytes, filename="prefab") -> Prefab:
         lookup[int(i)] = normalized.index(state)
     blocks = lookup[blocks]
     if not blocks.any():raise ValueError("Prefab is empty")
-    ys, zs, xs = np.nonzero(blocks);offset = [int(xs.min()), int(ys.min()), int(zs.min())]
-    blocks = blocks[ys.min():ys.max()+1, zs.min():zs.max()+1, xs.min():xs.max()+1].copy()
+    ys, zs, xs = np.nonzero(blocks)
+    low=[int(xs.min()),int(ys.min()),int(zs.min())];high=[int(xs.max())+1,int(ys.max())+1,int(zs.max())+1]
+    original_bounds=[blocks.shape[2],blocks.shape[0],blocks.shape[1]]
+    # Frames/headlights/wheels often sit in an air margin outside the body.
+    # Keep that margin instead of trimming their entities out of the asset.
+    for tag in entities:
+        pos=tag.get('Pos',[])
+        if len(pos)==3:
+            for i,value in enumerate(pos):
+                value=float(value)
+                if math.isfinite(value) and 0<=value<original_bounds[i]:
+                    low[i]=min(low[i],math.floor(value));high[i]=max(high[i],math.floor(value)+1)
+    offset=low
+    blocks = blocks[low[1]:high[1],low[2]:high[2],low[0]:high[0]].copy()
     for tag in block_entities:
         for i, key in enumerate(("x", "y", "z")):tag[key] = nbtlib.Int(int(tag[key])-offset[i])
     block_entities = [tag for tag in block_entities if all(0<=int(tag[k])<bound for k,bound in zip(("x","y","z"),(blocks.shape[2],blocks.shape[0],blocks.shape[1]))) and blocks[int(tag['y']),int(tag['z']),int(tag['x'])]!=0]
     for tag in entities:
         if "Id" in tag:tag["id"] = tag.pop("Id")
-        if isinstance(tag.get("Data"), dict):tag.update(tag.pop("Data"))
+        local_pos=list(map(float,tag.get('Pos',[])))
+        if isinstance(tag.get("Data"), dict):
+            data=tag.pop('Data');world_pos=list(map(float,data.get('Pos',[])));tag.update(data)
+            if len(local_pos)==3:
+                if len(world_pos)==3:
+                    delta=[math.floor(a)-math.floor(b) for a,b in zip(local_pos,world_pos)]
+                    for keys in (('TileX','TileY','TileZ'),):
+                        for i,key in enumerate(keys):
+                            if key in tag:tag[key]=nbtlib.Int(int(tag[key])+delta[i])
+                    if 'block_pos' in tag:tag['block_pos']=nbtlib.IntArray([int(v)+delta[i] for i,v in enumerate(tag['block_pos'])])
+                tag['Pos']=nbtlib.List[nbtlib.Double](local_pos)
         if 'id' in tag:tag['id']=nbtlib.String({'ItemFrame':'minecraft:item_frame','ArmorStand':'minecraft:armor_stand','Painting':'minecraft:painting'}.get(str(tag['id']),str(tag['id'])))
         if "Pos" in tag:tag["Pos"] = nbtlib.List[nbtlib.Double]([float(v)-offset[i] for i,v in enumerate(tag["Pos"])])
+        for i,key in enumerate(('TileX','TileY','TileZ')):
+            if key in tag:tag[key]=nbtlib.Int(int(tag[key])-offset[i])
+        if 'block_pos' in tag:tag['block_pos']=nbtlib.IntArray([int(v)-offset[i] for i,v in enumerate(tag['block_pos'])])
+        if str(tag.get('id','')) in {'minecraft:item_frame','minecraft:glow_item_frame','minecraft:painting'} and 'block_pos' in tag:
+            for key,value in zip(('TileX','TileY','TileZ'),tag['block_pos']):tag[key]=nbtlib.Int(value)
+        if 'Item' in tag:
+            item=tag['Item'];name=str(item.get('id',''));damage=int(item.pop('Damage',0))
+            if 'Count' in item:item['count']=nbtlib.Int(int(item.pop('Count')))
+            colors=('white','orange','magenta','light_blue','yellow','lime','pink','gray','light_gray','cyan','purple','blue','brown','green','red','black')
+            if name in {'minecraft:stained_glass','minecraft:stained_glass_pane','minecraft:wool','minecraft:carpet','minecraft:stained_hardened_clay'}:
+                suffix={'minecraft:stained_hardened_clay':'terracotta'}.get(name,name.removeprefix('minecraft:'))
+                item['id']=nbtlib.String('minecraft:'+colors[damage%16]+'_'+suffix)
+            elif name=='minecraft:firework_charge':item['id']=nbtlib.String('minecraft:firework_star')
     metadata = {"filename": filename, "format": fmt, "data_version": int(root.get("DataVersion", 0)),
                 "sha256": hashlib.sha256(raw).hexdigest(), "trim_offset": offset,
                 "dimensions": [blocks.shape[2], blocks.shape[0], blocks.shape[1]],
@@ -201,7 +247,7 @@ def rotate_state(state, turns):
     props = dict(p.split("=", 1) for p in values.rstrip("]").split(",") if "=" in p)
     directions = ["north", "east", "south", "west"]
     def direction(value):return directions[(directions.index(value)+turns)%4] if value in directions else value
-    rotated = {direction(k): direction(v) if k in {"facing", "orientation"} else v for k,v in props.items()}
+    rotated = {direction(k): "_".join(direction(token) for token in v.split('_')) if k in {"facing", "orientation"} else v for k,v in props.items()}
     if turns % 2 and props.get("axis") in {"x", "z"}:rotated["axis"] = "z" if props["axis"] == "x" else "x"
     if "rotation" in props:rotated["rotation"] = str((int(props["rotation"])+turns*4)%16)
     if "shape" in props and (name.endswith("rail")):
@@ -237,6 +283,10 @@ def rotate_prefab(prefab: Prefab, turns: int) -> Prefab:
             x,y,z=map(int,[tag[k] for k in ("TileX","TileY","TileZ")]);w,d=width,depth
             for _ in range(turns):x,z=d-1-z,x;w,d=d,w
             for k,v in zip(("TileX","TileY","TileZ"),(x,y,z)):tag[k]=nbtlib.Int(v)
+        if 'block_pos' in tag and len(tag['block_pos'])==3:
+            x,y,z=map(int,tag['block_pos']);w,d=width,depth
+            for _ in range(turns):x,z=d-1-z,x;w,d=d,w
+            tag['block_pos']=nbtlib.IntArray([x,y,z])
         if "Facing" in tag:
             value=int(tag["Facing"])
             if value in (2,5,3,4):tag["Facing"] = nbtlib.Byte((2,5,3,4)[((2,5,3,4).index(value)+turns)%4])

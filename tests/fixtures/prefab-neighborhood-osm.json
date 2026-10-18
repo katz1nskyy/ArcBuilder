@@ -1,0 +1,426 @@
+{
+  "bbox": [
+    -79.38475195646932,
+    43.65207711103126,
+    -79.38164804353069,
+    43.654322888968736
+  ],
+  "elements": [
+    {
+      "type": "way",
+      "id": 100,
+      "tags": {
+        "highway": "residential",
+        "width": "10",
+        "name": "Prefab Avenue"
+      },
+      "geometry": [
+        {
+          "lon": -79.38475195646932,
+          "lat": 43.65328084800575
+        },
+        {
+          "lon": -79.38164804353069,
+          "lat": 43.65328084800575
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 101,
+      "tags": {
+        "highway": "residential",
+        "width": "8",
+        "name": "Garden Street"
+      },
+      "geometry": [
+        {
+          "lon": -79.38328690956229,
+          "lat": 43.654322888968736
+        },
+        {
+          "lon": -79.38328690956229,
+          "lat": 43.65207711103126
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 102,
+      "tags": {
+        "building": "house",
+        "building:levels": "2",
+        "roof:shape": "gabled",
+        "building:material": "brick",
+        "roof:material": "roof_tiles",
+        "addr:housenumber": "10"
+      },
+      "geometry": [
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.654215091627734
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 103,
+      "tags": {
+        "entrance": "main",
+        "door": "yes"
+      },
+      "lon": -79.384565721693,
+      "lat": 43.65405339561624
+    },
+    {
+      "type": "way",
+      "id": 104,
+      "tags": {
+        "building": "house",
+        "building:levels": "2",
+        "roof:shape": "hipped",
+        "building:material": "brick",
+        "roof:material": "roof_tiles",
+        "addr:housenumber": "11"
+      },
+      "geometry": [
+        {
+          "lon": -79.38446639647896,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38434223996141,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38434223996141,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38446639647896,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38446639647896,
+          "lat": 43.654215091627734
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 105,
+      "tags": {
+        "entrance": "main",
+        "door": "yes"
+      },
+      "lon": -79.38440431822019,
+      "lat": 43.65405339561624
+    },
+    {
+      "type": "way",
+      "id": 106,
+      "tags": {
+        "building": "house",
+        "building:levels": "2",
+        "roof:shape": "gabled",
+        "building:material": "brick",
+        "roof:material": "roof_tiles",
+        "addr:housenumber": "12"
+      },
+      "geometry": [
+        {
+          "lon": -79.38430499300615,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38418083648861,
+          "lat": 43.654215091627734
+        },
+        {
+          "lon": -79.38418083648861,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38430499300615,
+          "lat": 43.65405339561624
+        },
+        {
+          "lon": -79.38430499300615,
+          "lat": 43.654215091627734
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 107,
+      "tags": {
+        "entrance": "main",
+        "door": "yes"
+      },
+      "lon": -79.38424291474738,
+      "lat": 43.65405339561624
+    },
+    {
+      "type": "way",
+      "id": 108,
+      "tags": {
+        "building": "house",
+        "building:levels": "2",
+        "roof:shape": "gabled",
+        "building:material": "brick",
+        "roof:material": "roof_tiles",
+        "addr:housenumber": "13"
+      },
+      "geometry": [
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.65391864893999
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65391864893999
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65375695292849
+        },
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.65375695292849
+        },
+        {
+          "lon": -79.38462779995177,
+          "lat": 43.65391864893999
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 109,
+      "tags": {
+        "entrance": "main",
+        "door": "yes"
+      },
+      "lon": -79.384565721693,
+      "lat": 43.65375695292849
+    },
+    {
+      "type": "way",
+      "id": 110,
+      "tags": {
+        "building": "house",
+        "building:levels": "2",
+        "roof:shape": "gabled",
+        "building:material": "brick",
+        "roof:material": "roof_tiles",
+        "addr:housenumber": "14"
+      },
+      "geometry": [
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65391864893999
+        },
+        {
+          "lon": -79.38437948691669,
+          "lat": 43.65391864893999
+        },
+        {
+          "lon": -79.38437948691669,
+          "lat": 43.65375695292849
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65375695292849
+        },
+        {
+          "lon": -79.38450364343423,
+          "lat": 43.65391864893999
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 111,
+      "tags": {
+        "entrance": "main",
+        "door": "yes"
+      },
+      "lon": -79.38444156517545,
+      "lat": 43.65375695292849
+    },
+    {
+      "type": "way",
+      "id": 112,
+      "tags": {
+        "amenity": "parking",
+        "parking": "surface"
+      },
+      "geometry": [
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.654233057851236
+        },
+        {
+          "lon": -79.38183427830701,
+          "lat": 43.654233057851236
+        },
+        {
+          "lon": -79.38183427830701,
+          "lat": 43.65342457779374
+        },
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.65342457779374
+        },
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.654233057851236
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 113,
+      "tags": {
+        "leisure": "park",
+        "name": "Native Regional Tree Park"
+      },
+      "geometry": [
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.6531101688825
+        },
+        {
+          "lon": -79.38177220004823,
+          "lat": 43.6531101688825
+        },
+        {
+          "lon": -79.38177220004823,
+          "lat": 43.65216694214876
+        },
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.65216694214876
+        },
+        {
+          "lon": -79.38307584348246,
+          "lat": 43.6531101688825
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 114,
+      "tags": {
+        "natural": "water",
+        "leisure": "marina",
+        "water": "harbour"
+      },
+      "geometry": [
+        {
+          "lon": -79.38468987821054,
+          "lat": 43.6531101688825
+        },
+        {
+          "lon": -79.38354763824913,
+          "lat": 43.6531101688825
+        },
+        {
+          "lon": -79.38354763824913,
+          "lat": 43.65216694214876
+        },
+        {
+          "lon": -79.38468987821054,
+          "lat": 43.65216694214876
+        },
+        {
+          "lon": -79.38468987821054,
+          "lat": 43.6531101688825
+        }
+      ]
+    },
+    {
+      "type": "way",
+      "id": 115,
+      "tags": {
+        "railway": "tram",
+        "width": "6"
+      },
+      "geometry": [
+        {
+          "lon": -79.38318758434825,
+          "lat": 43.65306525332375
+        },
+        {
+          "lon": -79.38318758434825,
+          "lat": 43.65217592526051
+        }
+      ]
+    },
+    {
+      "type": "node",
+      "id": 116,
+      "tags": {
+        "highway": "street_lamp"
+      },
+      "lon": -79.3838828608465,
+      "lat": 43.65322694933525
+    },
+    {
+      "type": "node",
+      "id": 117,
+      "tags": {
+        "highway": "bus_stop",
+        "name": "Garden Park"
+      },
+      "lon": -79.3827654521886,
+      "lat": 43.65322694933525
+    },
+    {
+      "type": "node",
+      "id": 118,
+      "tags": {
+        "highway": "street_lamp"
+      },
+      "lon": -79.38220674785964,
+      "lat": 43.6532
+    },
+    {
+      "type": "node",
+      "id": 119,
+      "tags": {
+        "natural": "tree",
+        "genus": "Acer"
+      },
+      "lon": -79.38282753044737,
+      "lat": 43.6529305066475
+    },
+    {
+      "type": "node",
+      "id": 120,
+      "tags": {
+        "natural": "tree",
+        "genus": "Pinus"
+      },
+      "lon": -79.38195843482455,
+      "lat": 43.65231067193676
+    }
+  ],
+  "realityforge_source": "Original synthetic prefab/spacing validation neighbourhood; not a real surveyed location"
+}

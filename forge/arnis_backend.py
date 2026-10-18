@@ -24,7 +24,6 @@ from .block_mesh import export_block_mesh
 from .block_mesh import block_color
 from .anvil_patch import patch_java_volume, promotional_frame, remove_promotions
 from .osm_placement import PlacementMap, apply_prefabs, osm_features, preserve_building_gaps
-from .prefab_catalog import load_catalog
 
 
 def arnis_dimensions(bbox, meters_per_block):
@@ -154,9 +153,9 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
     if not scene['objects_enabled']:scene['stats'].update(building=0,road=0)
     progress(80,'model','Meshing actual Arnis blocks, stairs, slabs, walls and panes for the preview and OBJ')
-    mesh=export_block_mesh(blocks,palette,output)
+    mesh=export_block_mesh(blocks,palette,output,entities=native.get('entities',[]),origin=native['origin'])
     scene['render_mesh']={'file':'world-mesh.bin','format':mesh['format'],'triangles':mesh['triangles'],'limited':mesh['preview_limited']}
-    scene['limitations'].append('Browser/OBJ previews use flat colours and approximate special block models; the Minecraft world and schematic retain the original block states. Entity/resource-pack artwork is kept in the native world, not drawn by this preview.')
+    scene['limitations'].append('Browser/OBJ previews read the final blocks and item-frame positions. Materials, special models and framed artwork use flat-colour approximations; resource-pack textures and other entity artwork remain in the native world.')
     if mesh['preview_limited']:scene['limitations'].append('Browser mesh is limited to two million triangles; full OBJ and Minecraft exports retain all generated blocks.')
     engine_log=(output/'arnis.log').read_text(encoding='utf8')
     realm=re.search(r'Region tree pack loaded: realm (\S+) - (\d+) regional trees \((\d+) communities\)',engine_log)
@@ -200,7 +199,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         if (upstream/filename).exists():shutil.copy2(upstream/filename,world/f'ARNIS_{filename}')
     credits=upstream/'CREDITS.html'
     if credits.exists():shutil.copy2(credits,world/'ARNIS_CREDITS.html')
-    (world/'PREFAB_CREDITS.json').write_text(json.dumps([{'name':a['name'],'author':a['source'].get('author','Unknown'),'license':a['license']} for a in load_catalog()['assets']],indent=2),encoding='utf8')
+    (world/'PREFAB_CREDITS.json').write_text(json.dumps(prefabs['credits'],indent=2),encoding='utf8')
     progress(94,'package','Packaging the actual Arnis Java world and exact-state schematic')
     shutil.make_archive(str(output/'RealityForge-world'),'zip',root_dir=output,base_dir='RealityForge')
     return {'scene':scene,'stats':scene['stats'],'report':report}

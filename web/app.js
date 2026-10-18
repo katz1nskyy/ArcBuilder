@@ -218,6 +218,7 @@ async function renderScene(scene,meshUrl=null){
   $('scene-dimensions').textContent=`${scene.bounds.width} × ${scene.bounds.depth} blocks`;
   for(const [id,key] of [['stat-buildings','building'],['stat-roads','road'],['stat-trees','tree'],['stat-people','person'],['stat-vehicles','vehicle']])$(id).textContent=scene.stats[key]===null?'—':(scene.stats[key]||0).toLocaleString();
   $('stat-trees').previousElementSibling.textContent=scene.engine?'MAPPED TREES':'TREES';
+  $('stat-vehicles').previousElementSibling.textContent=scene.engine?'ADDED VEHICLES':'VEHICLES';
   $('stat-coverage').textContent=`${Math.round(Math.max(scene.bounds.width,scene.bounds.depth)*scene.meters_per_block)} m`;
   $('stats-caption').textContent=scene.stats.photo_dressed_buildings?`${scene.stats.photo_dressed_buildings} buildings dressed from photos.`:'Map-shaped. Hand-built details.';
   if(!renderer)return;

@@ -4,7 +4,7 @@ RealityForge keeps its Python FastAPI application and browser interface, and now
 
 ## Start on Windows, macOS or Linux
 
-Install Python 3.11+, then run `python start.py` (Windows) or `python3 start.py` (macOS/Linux). `npm run dev` also works if Node is installed; Windows users can double-click `start.bat`. Open http://127.0.0.1:8000/ and keep the server running. The launcher installs dependencies into its own local environment. The first generation downloads and verifies the official Arnis release for Windows, macOS (Intel/Apple Silicon), or Linux x86-64. Other architectures need an Arnis CLI build. Internet and Python are required; Rust is not needed for supported official binaries. Do not share `.venv/` or `data/venv/`; virtual environments are rebuilt on the recipient�s computer.
+Install Python 3.11+, then run `python start.py` (Windows) or `python3 start.py` (macOS/Linux). `npm run dev` also works if Node is installed; Windows users can double-click `start.bat`. Open http://127.0.0.1:8000/ and keep the server running. The launcher installs dependencies into its own local environment. The first generation downloads and verifies the official Arnis release for Windows, macOS (Intel/Apple Silicon), or Linux x86-64. Other architectures need an Arnis CLI build. Internet and Python are required; Rust is not needed for supported official binaries. Do not share `.venv/` or `data/venv/`; virtual environments are rebuilt on the recipient’s computer.
 
 Select **Arnis Rust · Java 1.21.4**, choose an area, optionally enable terrain and building interiors, then generate. Downloads include the native Java world ZIP, an exact-block-state `.schem`, actual-block OBJ/MTL, `scene.json` and a generation report. The browser renders actual Arnis-generated blocks with stair/slab/wall/fence/pane shapes.
 
@@ -23,7 +23,7 @@ Bounding boxes use **west,south,east,north**. RealityForge translates to Arnis's
 ```text
 Complete OSM tags + referenced nodes/ways/relations
   -> unmodified Arnis Rust CLI
-  -> native Java 1.21.4 Anvil world
+  -> native Java 1.21.4 Anvil world  -> conservative spacing corrections + optional local prefab layer
   -> read original block states and NBT
   -> Sponge v2 .schem + actual-block OBJ/MTL + browser mesh
   -> world ZIP + semantic scene + provenance report
@@ -40,7 +40,7 @@ The source is pinned at `third_party/arnis`, Git commit **c96872e0fa21573402d1b7
 - Overture buildings and Mapillary photo facades are explicitly disabled for the requested OSM-only scope. The checkbox selects upstream `geo-terrain` versus `geo-only`; interiors are optional. Other engine algorithms and built-in assets remain upstream behavior.
 - Default ground elevation and geographic projection follow Arnis. Complete OSM is supplied through its supported `--file` path, using the upstream feature query. The request timeout is 60 seconds rather than upstream 360 seconds; a bounded unfiltered OSM API fallback exists for 250 m areas. Incomplete data or public-source failures can still affect results.
 - The native Java ZIP retains Arnis's biomes, lighting, scheduled ticks, maps, resource packs, datapacks and entity artwork. The schematic preserves selected-area block states and NBT, including relative hanging-entity anchors, but cannot embed map-data files or resource packs; map-based signs need the native world/resources to appear correctly.
-- Native region blocks are unchanged. World display-name metadata is updated from the requested name, and attribution/report files are added.
+- Native architecture and regional trees remain Arnis-generated. RealityForge removes advertising maps/thumbnails, restores whole empty cells between genuinely detached footprints when safe, and adds compatible local prefabs. Only affected chunks are patched; their heightmaps are rebuilt and lighting recalculates on load. Connected buildings are preserved.
 - `scene.json` remains a semantic compatibility index with engine provenance, native origin, photo/annotation records and a pointer to actual preview geometry. Its semantic object meshes are approximate; **the native world is authoritative**.
 - Browser/OBJ materials are flat colours derived from Arnis's map palette. Special block/entity visuals are approximations. All original Minecraft states remain in the world/schematic. Browser meshes cap at 2 million triangles; OBJ and world output are not reduced by that cap.
 - **Upstream Arnis skips OSM objects below 0.3 blocks/metre. At 4 or 8 m/block it generates terrain and land cover only.** Use 1 or 2 m/block in a smaller area for buildings and roads. A 5 km selection still fits the overview controls, with this explicit upstream restriction.
@@ -60,7 +60,7 @@ cd third_party/arnis
 cargo build --release --no-default-features
 ```
 
-On non-Windows systems the app uses that built CLI, or set `REALITYFORGE_ARNIS_BINARY` to an Arnis executable. Custom executables are identified as unverified overrides in reports; they must support the 3.3.0 CLI. A standalone source ZIP includes the Python integration and notices; clone the pinned upstream source into `third_party/arnis` to compile Rust.
+Official Windows, macOS universal and Linux x86-64 binaries download automatically. For another architecture, build the CLI above and set `REALITYFORGE_ARNIS_BINARY` to it. Overrides are identified as unverified in reports and must support the 3.3.0 CLI. Native Linux/macOS execution has not been tested from this Windows workstation.## Local prefabs and sharingImport a ZIP or folder with `python -m forge import-prefabs "path/to/prefabs.zip"` after dependencies are installed. The local library lives in `data/prefabs/` with relative paths, supports Sponge v1/v2/v3, MCEdit Alpha `.schematic.gz`, and Java structure `.nbt`, and excludes complete Minecraft saves. Unsupported future blocks, active command blocks, oversized builds and ambiguous showcases are recorded as skips. User assets are not published to GitHub.Arnis already bundles paleozoey's regional tree packs and selects them using geographic realms, ecoregions, climate and habitat. Those trees remain enabled. Custom vegetation supplements mapped green areas; vehicles use mapped parking or sparse traffic lanes, transit uses stops/tracks, street furniture uses sidewalks, and boats require mapped marina water. Full blocks/states are retained with quarter-turn rotations. Assets that cannot fit safely keep procedural/native alternatives. At 2–3 m/block narrow gaps and facade details are inherently lost; local detailed assets are skipped. Use 1 m/block for homes and custom prefabs.To share privately, run `python scripts/package_portable.py --output ../RealityForge-portable.zip`. Send that ZIP; your friend extracts it and runs `python start.py` or `python3 start.py`. The package includes the local converted prefab library and cached preview, and omits virtual environments, personal photos, generated worlds, engine downloads and caches. Python 3.11+ and internet access are required for first setup. Prefab redistribution rights were not supplied; assets remain a local/private collection.
 
 ## Git synchronization
 

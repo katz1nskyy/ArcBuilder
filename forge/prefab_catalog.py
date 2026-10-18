@@ -109,7 +109,7 @@ def import_prefabs(source: Path | str, destination: Path | None=None):
                     "source":part.metadata,"units_m_per_block":1,"license":"User-supplied local asset; redistribution rights not supplied"})
                 added+=1
             if not added:skipped.append({"file":name,"reason":reason or "No independently placeable component"})
-        except (ValueError,OSError,KeyError,TypeError,IndexError,OverflowError) as exc:
+        except (ValueError,OSError,EOFError,KeyError,TypeError,IndexError,OverflowError) as exc:
             skipped.append({"file":name,"reason":str(exc)[:220]})
     if source.is_dir():
         worlds=[p.parent for p in source.rglob("level.dat")]

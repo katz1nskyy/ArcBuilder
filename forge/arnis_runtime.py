@@ -89,7 +89,7 @@ def runtime_binary(progress=lambda *args: None) -> Path:
 
 def _binary_member(bundle):
     # Extract only a regular executable; never paths/symlinks from the archive.
-    matches = [m for m in bundle.getmembers() if m.isfile() and Path(m.name).name.lower() in {"arnis", "arnis-cli"}]
+    matches = [m for m in bundle.getmembers() if m.isfile() and Path(m.name).name.lower() in {"arnis", "arnis-cli", "arnis-linux", "arnis-mac-universal"}]
     if len(matches) != 1 or matches[0].size > 256 * 1024 * 1024:
         raise RuntimeError("The official Arnis archive does not contain one recognized CLI executable.")
     return matches[0]
@@ -97,8 +97,9 @@ def _binary_member(bundle):
 
 def runtime_provenance(binary: Path) -> dict:
     override = bool(os.environ.get("REALITYFORGE_ARNIS_BINARY"))
+    local_build = binary.resolve().is_relative_to((ROOT / "third_party/arnis/target").resolve())
     return {"name": "Arnis", "language": "Rust", "version": ARNIS_VERSION,
             "repository": ARNIS_REPOSITORY, "source_commit": ARNIS_COMMIT,
-            "distribution": "custom executable" if override else f"official unmodified {platform.system()} release",
+            "distribution": "custom executable" if override or local_build else f"official unmodified {platform.system()} release",
             "sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
-            "pinned_release_verified": not override and platform.system() in RELEASES}
+            "pinned_release_verified": not override and not local_build and platform.system() in RELEASES}

@@ -70,3 +70,17 @@ def test_future_blocks_and_active_command_blocks_are_not_silently_substituted(tm
     for state in ('minecraft:bamboo_shelf','minecraft:command_block'):
         path=write_schematic(tmp_path/'bad.schem',np.ones((1,1,1),np.uint16),['minecraft:air',state])
         with pytest.raises(ValueError):read_prefab(path)
+
+
+def test_sponge_v3_entity_local_position_wins_over_original_world_data():
+    entity=n.Compound({'Id':n.String('minecraft:item_frame'),'Pos':n.List[n.Double]([1.5,1.5,1.03125]),
+        'Data':n.Compound({'Pos':n.List[n.Double]([-98.5,-28.5,-698.96875]),'block_pos':n.IntArray([-99,-29,-699]),'Facing':n.Byte(3)})})
+    root=n.File({'Schematic':n.Compound({'Version':n.Int(3),'Width':n.Short(3),'Height':n.Short(3),'Length':n.Short(3),
+        'Blocks':n.Compound({'Palette':n.Compound({'minecraft:stone':n.Int(0)}),'Data':n.ByteArray([0]*27)}),
+        'Entities':n.List[n.Compound]([entity])})})
+    stream=io.BytesIO();root.write(stream);asset=decode_prefab(gzip.compress(stream.getvalue()))
+    assert list(asset.entities[0]['Pos'])==[1.5,1.5,1.03125]
+    assert list(asset.entities[0]['block_pos'])==[1,1,1]
+    rotated=rotate_prefab(asset,1)
+    assert list(rotated.entities[0]['block_pos'])==[1,1,1]
+    assert list(rotated.entities[0]['Pos'])==[1.96875,1.5,1.5]

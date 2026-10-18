@@ -4,7 +4,7 @@ import struct
 import numpy as np
 import pytest
 
-from forge.block_mesh import block_boxes, export_block_mesh, voxel_faces
+from forge.block_mesh import block_boxes, entity_faces, export_block_mesh, voxel_faces
 
 
 def test_slab_and_stair_models_preserve_half_and_facing():
@@ -22,6 +22,27 @@ def test_walls_fences_and_panes_are_not_full_blocks():
     for state in ['minecraft:oak_fence[north=true]','minecraft:cobblestone_wall[east=low,up=true]','minecraft:glass_pane[south=true]']:
         boxes=block_boxes(state)
         assert len(boxes)>1 and all((b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2])<1 for b in boxes)
+
+
+def test_prefab_decorations_do_not_become_large_solid_preview_cubes():
+    for state in ['minecraft:stone_button[face=wall,facing=east]', 'minecraft:lantern[hanging=true]',
+                  'minecraft:player_head[rotation=4]', 'minecraft:chain[axis=x]',
+                  'minecraft:vine[north=true]', 'minecraft:potted_fern']:
+        boxes=block_boxes(state)
+        assert boxes and all((b[3]-b[0])*(b[4]-b[1])*(b[5]-b[2])<.3 for b in boxes)
+    north=block_boxes('minecraft:spruce_trapdoor[open=true,facing=north]')
+    south=block_boxes('minecraft:spruce_trapdoor[open=true,facing=south]')
+    assert north[0][2]==.8125 and south[0][5]==.1875
+
+
+def test_frame_decoration_preview_uses_final_world_anchor_and_origin():
+    tag={'id':'minecraft:item_frame','TileX':18,'TileY':62,'TileZ':20,'Facing':2,'Item':{'id':'minecraft:sea_lantern'}}
+    faces=list(entity_faces([tag],[16,60,16],[16,16,16]))
+    assert len(faces)==12
+    points=np.array([point for _,face in faces for point in face])
+    assert points[:,0].min()>=2 and points[:,0].max()<3
+    assert points[:,1].min()>=2 and points[:,1].max()<3
+    assert points[:,2].min()>4.8 and points[:,2].max()<=5
 
 
 def test_greedy_mesh_hides_interior_and_merges_flat_surfaces():

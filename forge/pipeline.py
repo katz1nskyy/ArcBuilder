@@ -12,6 +12,13 @@ from .scene import build_scene, export_obj, scene_to_voxels
 
 
 def generate(request: dict, output: Path, cache: Path, progress=lambda *args: None):
+    if request.get("engine", "arnis") == "arnis":
+        from .arnis_backend import generate_arnis
+        return generate_arnis(request, output, cache, progress)
+    return generate_legacy(request, output, cache, progress)
+
+
+def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *args: None):
     start = time.perf_counter()
     output.mkdir(parents=True, exist_ok=True)
     bbox = validate_bbox(request["bbox"])
@@ -32,6 +39,7 @@ def generate(request: dict, output: Path, cache: Path, progress=lambda *args: No
     scene = build_scene(osm, bbox, request.get("meters_per_block", 1), request.get("photos", []), elevation, request.get("annotations", []))
     scene["name"] = request.get("name", "RealityForge")
     scene["source"] = "demo" if demo else "live"
+    scene["target_version"] = "1.20.4"
     scene["data_attribution"] = osm["realityforge_source"]
     scene.setdefault("limitations", []).extend(warnings)
     if not osm["elements"]:

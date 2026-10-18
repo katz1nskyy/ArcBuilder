@@ -35,6 +35,8 @@ def main():
     build.add_argument("--bbox", help="west,south,east,north (use --bbox=-79.4,43.65,-79.397,43.652 for negatives)")
     build.add_argument("--demo", action="store_true")
     build.add_argument("--terrain", action="store_true")
+    build.add_argument("--engine", choices=["arnis", "legacy"], default="arnis", help="Arnis Rust (primary) or Python compatibility backend")
+    build.add_argument("--interior", action="store_true", help="Use Arnis building interiors")
     build.add_argument("--scale", type=int, choices=[1, 2, 4, 8], default=1, help="Metres per block (use 8 for a 5 km overview)")
     build.add_argument("--name", default="RealityForge")
     build.add_argument("--output", type=Path, required=True)
@@ -66,7 +68,8 @@ def main():
     if args.output.exists() and any(args.output.iterdir()):
         parser.error("Output directory must be empty; choose a new folder.")
     result = generate({"name": args.name, "bbox": bbox, "source": "demo" if args.demo else "live",
-                       "meters_per_block": args.scale, "terrain": args.terrain, "photos": []},
+                       "meters_per_block": args.scale, "terrain": args.terrain, "photos": [],
+                       "engine": args.engine, "arnis": {"interior": args.interior}},
                       args.output, Path(__file__).resolve().parents[1] / "data" / "cache",
                       lambda percent, stage, message: print(f"[{percent:3}%] {message}", flush=True))
     print(json.dumps(result["report"]["statistics"], indent=2))

@@ -71,6 +71,8 @@
 
           <section class="config-section settings-section">
             <div class="section-heading"><h2><span class="step-number">03</span>Make it yours</h2></div>
+            <div class="settings-row"><label for="generation-engine">World generator<span>Arnis is the primary OSM engine</span></label><select id="generation-engine"><option value="arnis">Arnis Rust · Java 1.21.4</option><option value="legacy">Python compatibility · 1.20.4</option></select></div>
+            <label class="check-label"><input id="arnis-interior" type="checkbox">Generate Arnis building interiors</label>
             <div class="settings-row"><label for="resolution">World scale<span>Metres per Minecraft block</span></label><select id="resolution"><option value="1">1 m / block</option><option value="2">2 m / block</option><option value="4">4 m / block</option><option value="8">8 m / block</option></select></div>
             <p id="scale-note" class="helper">1 m per block keeps the most street-level detail. Larger areas automatically use a coarser scale to fit.</p>
             <label class="toggle-row" for="terrain"><span>Use terrain elevation<span>When elevation data is available</span></span><input id="terrain" type="checkbox"><span class="toggle" aria-hidden="true"></span></label>

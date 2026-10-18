@@ -282,7 +282,7 @@ async function generate(event){
   try{
     updateLocation();
     const photos=state.photos.map(photo=>({id:photo.id,lat:photo.lat,lon:photo.lon,style:photo.style,radius_m:photo.radius_m,heading:photo.heading??null,fov:photo.fov||70,projection:photo.projection_setting||photo.projection||'auto',estimated_distance_m:photo.estimated_distance_m||25,tree_style:photo.tree_style||'auto'}));
-    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value)});
+    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value)});
     state.job=job.id;sessionStorage.setItem('realityforge-job',job.id);
     await pollJob(job.id);
   }catch(error){toast(error.message,true);$('pipeline-message').textContent=error.message;}

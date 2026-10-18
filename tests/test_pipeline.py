@@ -65,7 +65,7 @@ def test_scene_semantics_terrain_and_mesh(tmp_path):
 
 def test_pipeline_writes_real_intermediates_and_world(tmp_path):
     events = []
-    result = generate({'bbox': centered_bbox(43.65, -79.38, 64), 'source': 'demo', 'name': 'Integration'}, tmp_path / 'out', tmp_path / 'cache', lambda p,s,m: events.append(s))
+    result = generate({'bbox': centered_bbox(43.65, -79.38, 64), 'source': 'demo', 'name': 'Integration', 'engine':'legacy'}, tmp_path / 'out', tmp_path / 'cache', lambda p,s,m: events.append(s))
     out = tmp_path / 'out'
     assert events.index('model') < events.index('schematic') < events.index('world')
     blocks, palette, metadata = read_schematic(out / 'realityforge.schem')
@@ -94,7 +94,7 @@ def test_http_photo_to_download_and_rejections(tmp_path, monkeypatch):
         upload = client.post('/api/photos', files={'files': ('reference.jpg', image.getvalue(), 'image/jpeg')})
         assert upload.status_code == 200
         photo = upload.json()['photos'][0]
-        request = {'name':'API world', 'bbox':centered_bbox(43.65,-79.38,64), 'source':'demo', 'photos':[{'id':photo['id'],'lat':43.65,'lon':-79.38,'style':'wood','radius_m':80}]}
+        request = {'name':'API world', 'bbox':centered_bbox(43.65,-79.38,64), 'source':'demo', 'engine':'legacy', 'photos':[{'id':photo['id'],'lat':43.65,'lon':-79.38,'style':'wood','radius_m':80}]}
         response = client.post('/api/generate', json=request)
         assert response.status_code == 202
         for _ in range(100):

@@ -38,6 +38,7 @@ executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="realityforge")
 state_lock = threading.Lock()
 states: dict[str, dict] = {}
 FILE_NAMES = {"world": "RealityForge-world.zip", "schematic": "realityforge.schem", "model": "scene.obj", "scene": "scene.json", "report": "report.json", "materials": "scene.mtl"}
+FILE_NAMES.update(map_preview="map-preview.png")
 
 
 @app.middleware("http")
@@ -108,12 +109,22 @@ class SceneAnnotation(BaseModel):
     replace_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class ArnisOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    interior: bool = False
+    fillground: bool = False
+    ground_level: int | None = Field(default=None, ge=-62, le=250)
+    max_tree_size: Literal["small", "medium", "big", "tall", "giant"] = "giant"
+
+
 class GenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str = Field(default="RealityForge", min_length=1, max_length=80)
     bbox: list[float] = Field(min_length=4, max_length=4)
     meters_per_block: Literal[1, 2, 4, 8] = 1
     source: Literal["live", "demo"] = "live"
+    engine: Literal["arnis", "legacy"] = "arnis"
+    arnis: ArnisOptions = Field(default_factory=ArnisOptions)
     photos: list[PhotoSelection] = Field(default_factory=list, max_length=12)
     annotations: list[SceneAnnotation] = Field(default_factory=list, max_length=200)
     terrain: bool = False
@@ -158,7 +169,7 @@ def run_job(job_id, payload):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "name": "RealityForge", "version": "0.1.0", "target": "Java 1.20.4"}
+    return {"status": "ok", "name": "RealityForge", "version": "0.2.0", "engine": "Arnis 3.3.0 (Rust)", "target": "Java 1.21.4"}
 
 
 @app.get("/api/demo")
@@ -340,7 +351,9 @@ def install_world(job_id: str):
         shutil.copytree(source, destination)
     except OSError as exc:
         raise HTTPException(500, f"Could not install the save: {exc}") from exc
-    return {"path": str(destination), "message": "Installed as a new save. Open Minecraft Java 1.20.4 → Singleplayer."}
+    report_path = JOBS / job_id / "report.json"
+    target = json.loads(report_path.read_text(encoding="utf8")).get("target_version", "1.20.4") if report_path.exists() else "1.20.4"
+    return {"path": str(destination), "message": f"Installed as a new save. Open Minecraft Java {target} → Singleplayer."}
 
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

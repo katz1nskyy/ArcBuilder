@@ -1,0 +1,132 @@
+"""Run the unmodified Arnis Rust generator behind RealityForge's application."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import nbtlib
+import numpy as np
+
+from .anvil_reader import read_java_volume, write_world_schematic
+from .arnis_osm import fetch_arnis_osm, normalized_osm
+from .arnis_runtime import ROOT, runtime_binary, runtime_provenance
+from .geography import demo_osm, validate_bbox
+from .scene import build_scene, export_obj
+
+
+def arnis_dimensions(bbox, meters_per_block):
+    """Match upstream Haversine -> floor metres -> scale -> inclusive XZ bounds."""
+    w,s,e,n=bbox;r=6371000
+    depth=2*r*math.asin(abs(math.sin(math.radians(n-s)/2)))
+    width=2*r*math.asin(abs(math.cos(math.radians((n+s)/2))*math.sin(math.radians(e-w)/2)))
+    return int(math.floor(width)/meters_per_block)+1,int(math.floor(depth)/meters_per_block)+1
+
+
+def command(binary, request, output, osm_path):
+    w,s,e,n=request['bbox'];options=request.get('arnis',{}) or {}
+    args=[str(binary),'--file',str(osm_path.resolve()),'--bbox',f'{s},{w},{n},{e}',
+          '--output-dir',str(output.resolve()),'--scale',str(1/float(request.get('meters_per_block',1))),
+          '--mode','geo-terrain' if request.get('terrain') else 'geo-only',
+          '--overture=false','--mapillary-facades=false','--map-preview',
+          '--interior='+str(bool(options.get('interior',False))).lower()]
+    # OSM-only scope: Overture and street-photo scanning are not enabled.
+    # Terrain, land cover, buildings, roads, water and vegetation remain upstream.
+    if options.get('ground_level') is not None:args+=['--ground-level',str(options['ground_level'])]
+    if options.get('max_tree_size'):args+=['--max-tree-size',options['max_tree_size']]
+    if options.get('fillground'):args+=['--fillground']
+    if request.get('source')=='demo':args+=['--canopy-height=false','--no-3d','--map-item=false','--signage','none']
+    return args
+
+
+def run_generator(request, output, osm, progress):
+    binary=runtime_binary(progress)
+    osm_path=output/'osm.json';osm_path.write_text(json.dumps(normalized_osm(osm)),encoding='utf8')
+    worlds=output/'arnis-output';worlds.mkdir(exist_ok=True)
+    args=command(binary,request,worlds,osm_path)
+    env=dict(os.environ);env.pop('MAPILLARY_TOKEN',None)
+    progress(20,'model','Arnis Rust: terrain, land cover and OSM architecture')
+    start=time.monotonic();last=20
+    with (output/'arnis.log').open('w',encoding='utf8') as log:
+        with subprocess.Popen(args,cwd=output,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+            text=True,encoding='utf8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as process:
+            for line in process.stdout:
+                log.write(line);log.flush()
+                clean=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
+                if match:=re.search(r'\[([1-7])/7\]',clean):
+                    last=max(last,20+int(match[1])*7)
+                    progress(last,'world' if int(match[1])>=6 else 'model',clean[:180])
+                if time.monotonic()-start>3600:
+                    process.kill();raise RuntimeError('Arnis exceeded the one-hour generation limit; reduce the selected area.')
+            if process.wait()!=0:
+                raise RuntimeError('Arnis generation failed; see the local job arnis.log for details. No simplified substitute was generated.')
+    candidates=list(worlds.glob('*/level.dat'))
+    if len(candidates)!=1:raise RuntimeError('Arnis did not produce exactly one Java world')
+    source=candidates[0].parent;world=output/'RealityForge'
+    if world.exists():raise ValueError('Output world already exists; choose a fresh output directory')
+    # Both paths are resolved under this fresh job; never move an existing save.
+    root=output.resolve()
+    if not source.resolve().is_relative_to(root) or not world.resolve().is_relative_to(root):raise ValueError('Invalid generated world path')
+    source.rename(world)
+    return world,runtime_provenance(binary),args[1:]
+
+
+def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:None):
+    start=time.perf_counter();output=Path(output).resolve();output.mkdir(parents=True,exist_ok=True)
+    bbox=validate_bbox(request['bbox']);demo=request.get('source')=='demo'
+    progress(8,'geography','Loading complete OSM tags, building parts, relations and referenced nodes')
+    osm=request.get('osm_data') or (demo_osm(bbox) if demo else fetch_arnis_osm(bbox,cache))
+    osm.setdefault('realityforge_source','Provided complete OSM fixture')
+    world,engine,args=run_generator(request,output,osm,progress)
+    progress(73,'schematic','Reading exact Arnis blocks and block states from Java regions')
+    width,depth=arnis_dimensions(bbox,request.get('meters_per_block',1))
+    blocks,palette,native=read_java_volume(world,(0,0,width,depth))
+    counts=write_world_schematic(output/'realityforge.schem',blocks,palette,native,{'name':request.get('name','RealityForge'),'engine':engine,'bbox':bbox})
+    scene=build_scene(osm,bbox,request.get('meters_per_block',1),request.get('photos',[]),annotations=request.get('annotations',[]))
+    scene.update(name=request.get('name','RealityForge'),source='demo' if demo else 'live',engine=engine,
+        data_attribution=osm['realityforge_source'],native_origin=native['origin'],
+        bounds={'width':width,'depth':depth,'height':int(blocks.shape[0])},target_version=native['version'])
+    scene['semantic_stats']=dict(scene['stats'])
+    scene['limitations']=["The native world is generated by unmodified Arnis; semantic object geometry is an approximate compatibility index.",
+        "Photo and annotation controls/data remain available. Their Python styling is preserved in the compatibility scene, not painted over the Arnis world; select the Python compatibility backend to apply those edits.",
+        "Arnis 3.3.0 is pinned to the official release; later main-branch changes are not included.",
+        "Overture and Mapillary photo facades are disabled for this OSM-only integration. Other generation uses upstream Arnis functionality.",
+        "Schematic exports preserve selected-area block states and entity NBT. Native world biomes, lighting, scheduled ticks, maps, resource packs and datapacks remain in the Java-world export.",
+        "Minecraft client loading has not been verified."]
+    if demo:scene['limitations'].append('Synthetic demonstration geometry; not a reconstruction of the selected coordinates. Arnis may use geographic land cover at the anchor location.')
+    frequencies=np.bincount(blocks.ravel(),minlength=len(palette))
+    state_counts={state:int(frequencies[i]) for i,state in enumerate(palette) if frequencies[i]}
+    non_air=sum(count for state,count in state_counts.items() if state.split('[')[0] not in {'minecraft:air','minecraft:cave_air','minecraft:void_air'})
+    categories={key:sum(v for k,v in state_counts.items() if key in k.split('[')[0]) for key in ('stairs','slab','wall','fence','pane','water','leaves')}
+    # Semantic counts are an index, not measurements of Arnis-generated traffic.
+    scene['stats'].update(non_air_blocks=non_air,palette_size=len(state_counts),architectural_blocks=categories,
+        person=0,pedestrians=0,vehicle=0,vehicles=0,photo_dressed_buildings=0,photos_used=0)
+    export_obj(scene,output/'scene.obj')
+    preview=world/'arnis_world_map.png'
+    if preview.exists():shutil.copy2(preview,output/'map-preview.png');scene['map_preview']='map-preview.png'
+    (output/'scene.json').write_text(json.dumps(scene,indent=2),encoding='utf8')
+    report={'name':scene['name'],'edition':'Minecraft Java','target_version':native['version'],'data_version':native['data_version'],
+        'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> native Java Anvil -> exact-state Sponge schematic',
+        'bbox':bbox,'meters_per_block':request.get('meters_per_block',1),'source':scene['data_attribution'],
+        'bounds':scene['bounds'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
+        'limitations':scene['limitations'],'elapsed_seconds':round(time.perf_counter()-start,2),
+        'attribution':['Arnis ©2022–2026 Louis Erbkamm and contributors, Apache-2.0. '+engine['repository'],
+            'OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright',
+            'Upstream Arnis third-party data and artwork credits are included in ARNIS_CREDITS.html.'],
+        'import':f"Unzip RealityForge-world.zip and copy the RealityForge folder into Minecraft Java saves. Open in Java {native['version']} or a compatible newer release."}
+    text=json.dumps(report,indent=2);(output/'report.json').write_text(text,encoding='utf8')
+    (world/'REALITYFORGE_REPORT.json').write_text(text,encoding='utf8')
+    (world/'README.txt').write_text(report['import']+'\n\n'+'\n'.join(report['limitations']),encoding='utf8')
+    upstream=ROOT/'third_party/arnis'
+    for filename in ('LICENSE','NOTICE'):
+        if (upstream/filename).exists():shutil.copy2(upstream/filename,world/f'ARNIS_{filename}')
+    credits=upstream/'src/gui/js/license.js'
+    if credits.exists():(world/'ARNIS_CREDITS.html').write_text(credits.read_text(encoding='utf8').removeprefix('export const licenseText = `').rstrip('`;\n'),encoding='utf8')
+    progress(94,'package','Packaging the actual Arnis Java world and exact-state schematic')
+    shutil.make_archive(str(output/'RealityForge-world'),'zip',root_dir=output,base_dir='RealityForge')
+    return {'scene':scene,'stats':scene['stats'],'report':report}

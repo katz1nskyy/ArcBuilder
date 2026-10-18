@@ -75,3 +75,13 @@ def test_hole_is_not_rebuilt_at_the_height_of_an_adjacent_concrete_roof():
     assert report['repaired_columns']==4
     assert (result[4:25,9:11,9:11]==0).all()
     assert (result[3,9:11,9:11]!=0).all() and result[25,5,5]==3
+
+
+@pytest.mark.parametrize('material',['deepslate_bricks','chiseled_stone_bricks','nether_bricks'])
+def test_supported_architectural_foundations_are_not_false_terrain_holes(material):
+    palette=['minecraft:air','minecraft:bedrock','minecraft:grass_block','minecraft:'+material]
+    blocks=np.zeros((10,20,20),np.uint16);blocks[0]=1;blocks[1:3]=2;blocks[1:8,4:10,4:10]=3
+    before=blocks.copy();changed=np.zeros((20,20),bool)
+    result,report=repair_terrain(blocks,palette,layers(),changed)
+    assert report['missing_surface_columns_before']==0 and not changed.any()
+    np.testing.assert_array_equal(result,before)

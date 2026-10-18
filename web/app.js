@@ -177,11 +177,14 @@ function setupPreview(){
     renderer.setAnimationLoop(()=>{controls.update();renderer.render(worldScene,camera);});
   }catch(error){$('webgl-error').hidden=false;console.warn('WebGL preview unavailable',error);}
 }
-function renderScene(scene){
+async function renderScene(scene,meshUrl=null){
   state.scene=scene;$('preview-loading').hidden=true;
-  $('scene-name').textContent=scene.name||'Generated neighbourhood';$('scene-source').textContent=scene.source==='demo'?'SYNTHETIC DEMO':'LIVE MAP DATA';
+  $('scene-name').textContent=scene.name||'Generated neighbourhood';$('scene-source').textContent=scene.engine?`ARNIS · ${scene.source==='demo'?'SYNTHETIC DEMO':'LIVE OSM'}`:scene.source==='demo'?'SYNTHETIC DEMO':'LIVE MAP DATA';
+  $('export-target-version').textContent=`${scene.target_version||'1.20.4'} world export`;
+  $('import-target-version').textContent=scene.target_version||'1.20.4';
   $('scene-dimensions').textContent=`${scene.bounds.width} × ${scene.bounds.depth} blocks`;
-  for(const [id,key] of [['stat-buildings','building'],['stat-roads','road'],['stat-trees','tree'],['stat-people','person'],['stat-vehicles','vehicle']])$(id).textContent=(scene.stats[key]||0).toLocaleString();
+  for(const [id,key] of [['stat-buildings','building'],['stat-roads','road'],['stat-trees','tree'],['stat-people','person'],['stat-vehicles','vehicle']])$(id).textContent=scene.stats[key]===null?'—':(scene.stats[key]||0).toLocaleString();
+  $('stat-trees').previousElementSibling.textContent=scene.engine?'MAPPED TREES':'TREES';
   $('stat-coverage').textContent=`${Math.round(Math.max(scene.bounds.width,scene.bounds.depth)*scene.meters_per_block)} m`;
   $('stats-caption').textContent=scene.stats.photo_dressed_buildings?`${scene.stats.photo_dressed_buildings} buildings dressed from photos.`:'Map-shaped. Hand-built details.';
   if(!renderer)return;
@@ -191,6 +194,29 @@ function renderScene(scene){
   if(grid){worldScene.remove(grid);grid.geometry.dispose();grid.material.dispose();}
   model=new THREE.Group();worldScene.add(model);
   const {width,depth}=scene.bounds;
+  if(scene.render_mesh){
+    $('stats-caption').textContent=`Arnis ${scene.engine.version} · ${Number(scene.stats.architectural_blocks?.stairs||0).toLocaleString()} stair blocks · ${Number(scene.stats.palette_size||0)} block states`;
+    const url=meshUrl||scene.render_mesh.url;
+    try{
+      if(!url)throw new Error('The native Arnis preview mesh is not available for this scene.');
+      const response=await fetch(url);if(!response.ok)throw new Error('The native preview mesh could not be loaded.');
+      const buffer=await response.arrayBuffer();if(state.scene!==scene)return;
+      const bytes=new DataView(buffer),headerSize=bytes.getUint32(0,true);
+      const header=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,headerSize)));
+      if(header.format!=='RealityForgeMesh1')throw new Error('Unsupported native preview mesh format.');
+      for(const batch of header.materials){
+        const offset=4+headerSize+batch.offset;
+        if(offset+batch.count*12>buffer.byteLength)throw new Error('Incomplete preview geometry.');
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buffer,offset,batch.count*3),3));geometry.computeVertexNormals();
+        const mat=new THREE.MeshStandardMaterial({color:batch.color,roughness:.9,side:THREE.DoubleSide,transparent:batch.opacity<1,opacity:batch.opacity,depthWrite:batch.opacity>=1});
+        const mesh=new THREE.Mesh(geometry,mat);mesh.castShadow=true;mesh.receiveShadow=true;model.add(mesh);
+      }
+      if(header.preview_limited)$('stats-caption').textContent+=' · preview geometry limited';
+    }catch(error){toast(error.message,true);$('stats-caption').textContent='Preview unavailable; the native world and schematic remain downloadable.';}
+    grid=new THREE.GridHelper(Math.max(width,depth)*1.3,26,0x69816a,0x425753);grid.position.set(width/2,-.1,depth/2);grid.visible=$('toggle-grid').getAttribute('aria-pressed')==='true';worldScene.add(grid);
+    resetCamera();return;
+  }
   if(scene.terrain.kind==='flat')cube(0,0,0,width,5,depth,'minecraft:grass_block');
   else{
     cube(0,-1,0,width,5,depth,'minecraft:stone_bricks');
@@ -294,7 +320,7 @@ async function pollJob(id){
     if(job.status==='failed')throw new Error(job.error||'Generation failed.');
     if(job.status==='complete'){
       state.job=id;
-      const scene=await api(job.scene_url);renderScene(scene);
+      const scene=await api(job.scene_url);await renderScene(scene,job.files.mesh);
       for(const key of ['world','schematic','model','scene','report'])$(`download-${key}`).href=job.files[key];
       let mtl=$('download-materials');if(job.files.materials){if(!mtl){mtl=document.createElement('a');mtl.id='download-materials';mtl.textContent='Model colours .mtl';mtl.download='';document.querySelector('.secondary-downloads').append(mtl);}mtl.href=job.files.materials;}
       $('exports-panel').hidden=false;$('provenance-note').textContent=(scene.source==='demo'?'Synthetic demo. ':'Live map generation. ')+scene.limitations.join(' ');

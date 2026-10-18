@@ -117,7 +117,10 @@ def read_java_volume(world: Path, xz_bounds=None, max_blocks=250_000_000):
                     lookup.append(palette_ids[state])
                 values = np.asarray(lookup, dtype=np.uint16)[values]
                 air_ids = [palette_ids[s] for s in AIR if s in palette_ids]
-                occupied = ~np.isin(values, air_ids)
+                selected = values
+                if xz_bounds:
+                    selected = values[:,max(0,z0-cz*16):min(16,z1-cz*16),max(0,x0-cx*16):min(16,x1-cx*16)]
+                occupied = ~np.isin(selected, air_ids)
                 if not occupied.any():
                     continue
                 y = int(section["Y"]) * 16

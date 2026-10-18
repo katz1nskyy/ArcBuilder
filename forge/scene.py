@@ -161,7 +161,7 @@ def _clip_road(a, b, width, depth):
 
 def build_scene(osm: dict, bbox: list[float], meters_per_block: float = 1.0,
                 photos: list[dict] | None = None, elevation: dict | None = None,
-                annotations: list[dict] | None = None) -> dict:
+                annotations: list[dict] | None = None, enrich: bool = True) -> dict:
     """Build a JSON-serializable semantic scene from Overpass `out geom` data."""
     if len(bbox) != 4 or not all(math.isfinite(float(v)) for v in bbox):
         raise ValueError("bbox must contain finite west,south,east,north coordinates")
@@ -363,7 +363,7 @@ def build_scene(osm: dict, bbox: list[float], meters_per_block: float = 1.0,
 
     # Deterministic hand-built trees inside mapped green areas. Their locations
     # are explicit approximations, not claimed observations from the images.
-    for park in [o for o in objects if o["kind"] == "park"]:
+    for park in [o for o in objects if o["kind"] == "park"] if enrich else []:
         poly = park["geometry"]["coordinates"]
         spacing = max(4, (7 if park["vegetation"] == "forest" else 12) / scale)
         minx, maxx = max(1, min(p[0] for p in poly)), min(width - 2, max(p[0] for p in poly))
@@ -403,8 +403,9 @@ def build_scene(osm: dict, bbox: list[float], meters_per_block: float = 1.0,
                       "photos_used": len({o.get("photo_id") for o in objects if o.get("photo_id") is not None})},
             "limitations": limitations}
     # Import lazily: enrichment reuses projection/terrain helpers from this file.
-    from .enrichment import enrich_scene
-    enrich_scene(scene, osm, local_photos, annotations or [])
+    if enrich:
+        from .enrichment import enrich_scene
+        enrich_scene(scene, osm, local_photos, annotations or [])
     return scene
 
 

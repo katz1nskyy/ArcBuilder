@@ -39,6 +39,7 @@ state_lock = threading.Lock()
 states: dict[str, dict] = {}
 FILE_NAMES = {"world": "RealityForge-world.zip", "schematic": "realityforge.schem", "model": "scene.obj", "scene": "scene.json", "report": "report.json", "materials": "scene.mtl"}
 FILE_NAMES.update(map_preview="map-preview.png")
+FILE_NAMES.update(mesh="world-mesh.bin")
 
 
 @app.middleware("http")
@@ -174,12 +175,28 @@ def health():
 
 @app.get("/api/demo")
 def demo():
+    cached = DATA / "arnis-demo-final" / "scene.json"
+    if cached.is_file():
+        scene = json.loads(cached.read_text(encoding="utf8"))
+        scene["render_mesh"]["url"] = "/api/demo/files/mesh"
+        return {"scene": scene, "bbox": scene["bbox"], "name": scene["name"], "source": "demo"}
     bbox = centered_bbox(*DEMO_CENTER)
     scene = build_scene(demo_osm(bbox), bbox)
     scene["source"] = "demo"
     scene["name"] = "Forge Gardens"
     scene["limitations"].append("Synthetic demonstration, not an actual Toronto neighbourhood.")
     return {"scene": scene, "bbox": bbox, "name": "Forge Gardens", "source": "demo"}
+
+
+@app.get("/api/demo/files/{kind}")
+def demo_artifact(kind: str):
+    names = {"mesh": "world-mesh.bin", "map_preview": "map-preview.png"}
+    if kind not in names:
+        raise HTTPException(404, "Demo artifact not found")
+    path = DATA / "arnis-demo-final" / names[kind]
+    if not path.is_file():
+        raise HTTPException(404, "Generate an Arnis demo to create this artifact")
+    return FileResponse(path)
 
 
 @app.post("/api/location")

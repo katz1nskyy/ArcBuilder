@@ -2,9 +2,9 @@
 
 RealityForge keeps its Python FastAPI application and browser interface, and now uses the **actual Arnis 3.3.0 Rust generator** as its primary OSM-to-Minecraft engine. It runs the official unmodified executable, not a Python imitation.
 
-## Start on Windows
+## Start on Windows, macOS or Linux
 
-Install Python 3.11+, then run `npm run dev` or double-click `start.bat`. Open http://127.0.0.1:8000/ and keep the server running. The first Arnis generation downloads the official 62.8 MB release and checks its pinned SHA-256. Rust is not required to run the official Windows executable.
+Install Python 3.11+, then run `python start.py` (Windows) or `python3 start.py` (macOS/Linux). `npm run dev` also works if Node is installed; Windows users can double-click `start.bat`. Open http://127.0.0.1:8000/ and keep the server running. The launcher installs dependencies into its own local environment. The first generation downloads and verifies the official Arnis release for Windows, macOS (Intel/Apple Silicon), or Linux x86-64. Other architectures need an Arnis CLI build. Internet and Python are required; Rust is not needed for supported official binaries. Do not share `.venv/` or `data/venv/`; virtual environments are rebuilt on the recipient’s computer.
 
 Select **Arnis Rust Â· Java 1.21.4**, choose an area, optionally enable terrain and building interiors, then generate. Downloads include the native Java world ZIP, an exact-block-state `.schem`, actual-block OBJ/MTL, `scene.json` and a generation report. The browser renders actual Arnis-generated blocks with stair/slab/wall/fence/pane shapes.
 

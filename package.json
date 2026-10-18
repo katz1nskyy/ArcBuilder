@@ -2,9 +2,9 @@
   "name": "realityforge",
   "version": "0.1.0",
   "private": true,
-  "description": "Windows startup shortcuts for the RealityForge Python server",
+  "description": "Portable startup shortcuts for the RealityForge Python server",
   "scripts": {
-    "dev": "cmd /c start.bat",
-    "start": "cmd /c start.bat"
+    "dev": "node scripts/start.cjs",
+    "start": "node scripts/start.cjs"
   }
 }

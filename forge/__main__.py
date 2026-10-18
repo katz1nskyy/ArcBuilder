@@ -40,6 +40,7 @@ def main():
     build.add_argument("--terrain", action="store_true")
     build.add_argument("--engine", choices=["arnis", "legacy"], default="arnis", help="Arnis Rust (primary) or Python compatibility backend")
     build.add_argument("--interior", action="store_true", help="Use Arnis building interiors")
+    build.add_argument("--facade-mode", choices=["blocks","photos"], default="blocks", help="Mapillary facade rendering; credentials come only from backend environment/.env")
     build.add_argument("--scale", type=float, choices=METERS_PER_BLOCK, default=DEFAULT_METERS_PER_BLOCK,
                        help="Metres/block: 2 = half size (default), 1 = 1:1, 0.5 = double size. Coarser scales lose detail.")
     build.add_argument("--no-prefabs", action="store_true", help="Keep native Arnis props without local custom additions")
@@ -79,7 +80,7 @@ def main():
         parser.error("Output directory must be empty; choose a new folder.")
     result = generate({"name": args.name, "bbox": bbox, "source": "demo" if args.demo else "live",
                        "meters_per_block": args.scale, "terrain": args.terrain, "photos": [],
-                       "engine": args.engine, "arnis": {"interior": args.interior}, "prefabs": not args.no_prefabs},
+                       "engine": args.engine, "arnis": {"interior": args.interior,"facade_mode":args.facade_mode}, "prefabs": not args.no_prefabs},
                       args.output, Path(__file__).resolve().parents[1] / "data" / "cache",
                       lambda percent, stage, message: print(f"[{percent:3}%] {message}", flush=True))
     print(json.dumps(result["report"]["statistics"], indent=2))

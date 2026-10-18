@@ -120,6 +120,7 @@ class ArnisOptions(BaseModel):
     fillground: bool = False
     ground_level: int | None = Field(default=None, ge=-62, le=250)
     max_tree_size: Literal["small", "medium", "big", "tall", "giant"] = "giant"
+    facade_mode: Literal["blocks", "photos"] = "blocks"
 
 
 class GenerationRequest(BaseModel):

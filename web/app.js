@@ -400,7 +400,7 @@ async function generate(event){
   try{
     updateLocation();
     const photos=state.photos.map(photo=>({id:photo.id,lat:photo.lat,lon:photo.lon,style:photo.style,radius_m:photo.radius_m,heading:photo.heading??null,fov:photo.fov||70,projection:photo.projection_setting||photo.projection||'auto',estimated_distance_m:photo.estimated_distance_m||25,tree_style:photo.tree_style||'auto'}));
-    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value),prefabs:$('use-prefabs').checked});
+    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked,facade_mode:$('facade-mode').value},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value),prefabs:$('use-prefabs').checked});
     state.job=job.id;sessionStorage.setItem('realityforge-job',job.id);
     await pollJob(job.id);
   }catch(error){toast(error.message,true);progress({...timingJob,status:'failed',error:error.message});}
@@ -452,7 +452,7 @@ $('toggle-grid').onclick=()=>{const visible=$('toggle-grid').getAttribute('aria-
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('preview-panel').requestFullscreen();}catch{toast('Fullscreen is unavailable in this browser.');}};
 $('annotation-kind').onchange=updateAnnotationControls;
 $('clear-annotations').onclick=()=>{state.annotations=[];renderAnnotations();};
-$('generation-engine').onchange=()=>{const geographic=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!geographic;$('engine-explanation').textContent=geographic?'Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.':'Photo-guided materials and manual scene edits, with simpler building geometry. Exports to Java 1.20.4.';updateLocation();};
+$('generation-engine').onchange=()=>{const geographic=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!geographic;$('facade-mode').disabled=!geographic;$('engine-explanation').textContent=geographic?'OSM + Overture buildings, regional trees, and Mapillary facades when configured locally. Photo styling applies your uploaded materials and manual edits.':'Photo-guided materials and manual scene edits, with simpler building geometry. Exports to Java 1.20.4.';updateLocation();};
 setupPreview();initializeMap();updateLocation();updateAnnotationControls();renderAnnotations();
 try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local server online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} custom builds. Cars retain their original schematic details and size; narrow roads may not fit them. Other builds require 1:1. Regional trees adapt to your location.`;const demo=await api('/api/demo');renderScene(demo.scene);
   const previous=sessionStorage.getItem('realityforge-job');if(previous){

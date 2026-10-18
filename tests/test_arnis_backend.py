@@ -12,7 +12,8 @@ def test_actual_cli_receives_lat_lon_order_and_reciprocal_scale(tmp_path):
     assert args[args.index('--scale')+1]=='0.25'
     assert args[args.index('--mode')+1]=='geo-terrain'
     assert '--interior=true' in args
-    assert '--mapillary-facades=false' in args and '--overture=false' in args
+    assert '--overture=true' in args and '--mapillary-facades=false' not in args
+    assert args[args.index('--mapillary-facade-mode')+1]=='blocks'
     assert '--bedrock' not in args and '--luanti' not in args
 
 

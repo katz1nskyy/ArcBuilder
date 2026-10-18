@@ -26,18 +26,24 @@ from .osm_placement import PlacementMap, apply_prefabs, osm_features, preserve_b
 from .scaling import DEFAULT_METERS_PER_BLOCK, arnis_dimensions, scale_metadata, validate_scale
 from .terrain_integrity import audit_terrain, repair_terrain
 from .world_population import add_pedestrians
+from .backend_config import arnis_environment, redact_engine_output, guard_secret_artifacts
+from .generation_sources import source_summary, attribution
 
 
-def command(binary, request, output, osm_path):
+def command(binary, request, output, osm_path, mapillary_enabled=None):
     w,s,e,n=request['bbox'];options=request.get('arnis',{}) or {}
+    mode=options.get('facade_mode','blocks')
+    if mode not in {'blocks','photos'}:raise ValueError('Unsupported facade mode')
+    if mapillary_enabled is None:mapillary_enabled=bool(arnis_environment().get('MAPILLARY_TOKEN'))
     args=[str(binary),'--file',str(osm_path.resolve()),'--bbox',f'{s},{w},{n},{e}',
           '--output-dir',str(output.resolve()),'--scale',str(1/float(request.get('meters_per_block',DEFAULT_METERS_PER_BLOCK))),
           '--mode','geo-terrain' if request.get('terrain') else 'geo-only',
-          '--overture=false','--mapillary-facades=false','--map-preview',
+          '--overture=true','--overture-source','auto','--mapillary-facade-mode',mode,'--map-preview',
           '--map-item=false','--fillground','--signage','full',
           '--interior='+str(bool(options.get('interior',False))).lower()]
-    # OSM-only scope: Overture and street-photo scanning are not enabled.
-    # Terrain, land cover, buildings, roads, water and vegetation remain upstream.
+    # Without credentials, omit the explicit switch: Arnis auto-disables imagery
+    # rather than rejecting the job. Never put the credential in argv.
+    if mapillary_enabled:args+=['--mapillary-facades=true']
     if options.get('ground_level') is not None:args+=['--ground-level',str(options['ground_level'])]
     if options.get('max_tree_size'):args+=['--max-tree-size',options['max_tree_size']]
     if request.get('source')=='demo':
@@ -49,9 +55,9 @@ def run_generator(request, output, osm, progress):
     binary=runtime_binary(progress)
     osm_path=output/'osm.json';osm_path.write_text(json.dumps(normalized_osm(osm)),encoding='utf8')
     worlds=output/'arnis-output';worlds.mkdir(exist_ok=True)
-    args=command(binary,request,worlds,osm_path)
-    env=dict(os.environ);env.pop('MAPILLARY_TOKEN',None)
-    progress(20,'model','Arnis Rust: terrain, land cover and OSM architecture')
+    env=arnis_environment();token=env.get('MAPILLARY_TOKEN','')
+    args=command(binary,request,worlds,osm_path,mapillary_enabled=bool(token))
+    progress(20,'model','Generating OSM + Overture buildings; '+('matching Mapillary imagery' if token else 'Mapillary unavailable until configured locally'))
     start=time.monotonic();last=20
     with (output/'arnis.log').open('w',encoding='utf8') as log:
         with subprocess.Popen(args,cwd=output,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
@@ -59,6 +65,7 @@ def run_generator(request, output, osm, progress):
             watchdog=threading.Timer(3600,process.kill);watchdog.daemon=True;watchdog.start()
             try:
                 for line in process.stdout:
+                    line=redact_engine_output(line,token)
                     log.write(line);log.flush()
                     clean=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
                     if match:=re.search(r'\[([1-7])/7\]',clean):
@@ -75,6 +82,7 @@ def run_generator(request, output, osm, progress):
     # Both paths are resolved under this fresh job; never move an existing save.
     root=output.resolve()
     if not source.resolve().is_relative_to(root) or not world.resolve().is_relative_to(root):raise ValueError('Invalid generated world path')
+    guard_secret_artifacts(source,token)
     source.rename(world)
     level_path=world/'level.dat';level=nbtlib.load(level_path)
     level['Data']['LevelName']=nbtlib.String(request.get('name','RealityForge'))
@@ -91,6 +99,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     osm=request.get('osm_data') or (demo_osm(bbox) if demo else fetch_arnis_osm(bbox,cache,progress))
     osm.setdefault('realityforge_source','Provided complete OSM fixture')
     world,engine,args=run_generator(request,output,osm,progress)
+    engine_log=(output/'arnis.log').read_text(encoding='utf8')
+    sources=source_summary(engine_log,args);source_credits=attribution(sources)
     progress(73,'schematic','Reading exact Arnis blocks and block states from Java regions')
     width,depth=arnis_dimensions(bbox,request.get('meters_per_block',1))
     metadata_path=world/'metadata.json'
@@ -120,7 +130,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     if terrain_integrity['java_readback']['missing_surface_columns']:
         raise RuntimeError('Final Java world has incomplete terrain. Export was stopped.')
     scale_info=scale_metadata(bbox,request['meters_per_block'])
-    counts=write_world_schematic(output/'realityforge.schem',blocks,palette,native,{'name':request.get('name','RealityForge'),'engine':engine,'bbox':bbox,'scale':scale_info})
+    counts=write_world_schematic(output/'realityforge.schem',blocks,palette,native,{'name':request.get('name','RealityForge'),'engine':engine,'bbox':bbox,'scale':scale_info,'data_sources':sources,'attribution':source_credits})
     scene=build_scene(osm,bbox,request.get('meters_per_block',1),request.get('photos',[]),annotations=request.get('annotations',[]),enrich=False)
     scene.update(name=request.get('name','RealityForge'),source='demo' if demo else 'live',engine=engine,
         data_attribution=osm['realityforge_source'],native_origin=native['origin'],
@@ -134,6 +144,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['terrain_integrity']=terrain_integrity
     scene['population']=population
     scene['map_data_status']=osm.get('osm_retrieval',{'status':'provided','complete':True,'warnings':[]})
+    scene['data_sources']=sources
     scene['objects'].extend(people)
     for entry in prefabs['placements']:
         x,y,z=entry['position'];pw,ph,pd=entry['dimensions']
@@ -142,13 +153,17 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['limitations']=["Arnis is the primary generator. RealityForge applies conservative gap corrections and an OSM-guided prefab layer; the browser and schematic read the final Java world.",
         "Photo and annotation controls/data remain available. Their Python styling is preserved in the compatibility scene, not painted over the Arnis world; select the Python compatibility backend to apply those edits.",
         "Arnis 3.3.0 is pinned to the official release; later main-branch changes are not included.",
-        "Overture and Mapillary photo facades are disabled for this OSM-only integration. Other generation uses upstream Arnis functionality.",
+        "Native Overture augmentation is enabled. Mapillary runs when configured locally; absent or unsuitable imagery retains procedural facades. Explicit OSM material/colour tags retain upstream priority.",
         "Schematic exports preserve selected-area block states and entity NBT. Native world biomes, lighting, scheduled ticks, maps, resource packs and datapacks remain in the Java-world export.",
         "Minecraft client loading has not been verified."]
     scene['limitations'].append('Prefab placements are semantic estimates, not evidence that a specific vehicle or decoration existed there. Original car dimensions and details are retained at every supported scale; unsuitable assets are skipped.')
     scene['limitations'].append('Cars use the original local schematics without resizing or arbitrary-angle voxel rotation. Blocks, states and decorative NBT are retained. Complete stock Arnis cars are removed by fingerprints in mapped parking; other native props stay enabled. Only roads within 20 degrees of a quarter-turn and wide enough for the original car can accept it. Other detailed prefabs require 1 m/block.')
     scene['limitations'].append('Pedestrians are sparse decorative armour stands with dyed outfits, not skinned Steve/Alex NPCs. Small stands are used at reduced world scale; the preview approximates their armour and poses.')
     scene['limitations'].extend(scene['map_data_status'].get('warnings',[]))
+    if sources['mapillary']['status']!='used':
+        scene['limitations'].append('Mapillary: '+sources['mapillary']['status'].replace('_',' ')+'. Procedural building facades retained.')
+    if sources['mapillary']['mode']=='photos':
+        scene['limitations'].append('Photo panels need the resource pack in the Java-world ZIP; a standalone .schem cannot bundle that pack. The browser approximates photo panels. Choose block facades for self-contained schematic materials.')
     if request['meters_per_block']>1:
         scene['limitations'].append('At 2–3 m/block narrow alleys, windows and doors cannot retain metre-scale detail. Sub-block gaps are reported, not artificially widened.')
     scene['objects_enabled']=1/float(request.get('meters_per_block',1))>=.3
@@ -165,6 +180,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         objects=len(scene['objects']),custom_trees=prefabs['by_kind'].get('tree',0),
         person=len(people),pedestrians=len(people),vehicle=vehicles,vehicles=vehicles,prefabs_placed=prefabs['placed'],
         vehicle_count_method='Custom additions only; native Arnis vehicles are not counted',photo_dressed_buildings=0,photos_used=0,
+        mapillary_facade_buildings=sources['mapillary']['matched_buildings'],overture_added_buildings=sources['overture']['added_buildings'],
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
     if not scene['objects_enabled']:scene['stats'].update(building=0,road=0)
     progress(80,'preview','Building the complete 3D preview and model export')
@@ -197,7 +213,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     report={'name':scene['name'],'edition':'Minecraft Java','target_version':native['version'],'data_version':native['data_version'],
         'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> OSM-guided prefab/gap layer -> final Java Anvil -> exact-state Sponge schematic and preview',
         'bbox':bbox,'meters_per_block':request['meters_per_block'],'blocks_per_meter':scale_info['blocks_per_meter'],'scale':scale_info,'source':scene['data_attribution'],
-        'bounds':scene['bounds'],'map_data_status':scene['map_data_status'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
+        'bounds':scene['bounds'],'map_data_status':scene['map_data_status'],'data_sources':sources,'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
         'prefabs':prefabs,'population':population,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'terrain_integrity':terrain_integrity,'world_patch':patched,'promotion_cleanup':promotions,
         'before_after':{'native_before_layer':native_baseline,'final_after_layer':{'non_air_blocks':non_air,'used_block_states':len(state_counts),
             'custom_prefabs':prefabs['placed'],'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}},
@@ -208,6 +224,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
             'Custom prefabs are user-supplied local assets. Their source authors are recorded in data/prefabs/catalog.json; redistribution rights were not supplied.',
             'Upstream Arnis third-party data and artwork credits are included in ARNIS_CREDITS.html.'],
         'import':f"Unzip RealityForge-world.zip and copy the RealityForge folder into Minecraft Java saves. Open in Java {native['version']} or a compatible newer release."}
+    report['attribution'].extend(source_credits)
+    (world/'SOURCE_ATTRIBUTION.txt').write_text('\n'.join(source_credits),encoding='utf8')
     text=json.dumps(report,indent=2);(output/'report.json').write_text(text,encoding='utf8')
     (world/'REALITYFORGE_REPORT.json').write_text(text,encoding='utf8')
     (world/'README.txt').write_text(report['import']+'\n\n'+'\n'.join(report['limitations']),encoding='utf8')
@@ -217,6 +235,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     credits=upstream/'CREDITS.html'
     if credits.exists():shutil.copy2(credits,world/'ARNIS_CREDITS.html')
     (world/'PREFAB_CREDITS.json').write_text(json.dumps(prefabs['credits'],indent=2),encoding='utf8')
+    guard_secret_artifacts(output,arnis_environment().get('MAPILLARY_TOKEN',''))
     progress(94,'package','Packaging the actual Arnis Java world and exact-state schematic')
     shutil.make_archive(str(output/'RealityForge-world'),'zip',root_dir=output,base_dir='RealityForge')
     return {'scene':scene,'stats':scene['stats'],'report':report}

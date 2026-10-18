@@ -18,10 +18,13 @@ def test_official_linux_and_mac_archive_executable_names():
 
 def test_share_zip_omits_environments_secrets_and_uploads(tmp_path,monkeypatch):
     monkeypatch.setattr(package_portable,'ROOT',tmp_path)
-    for name in ('start.py','web/app.js','web/.env','web/private.pem','data/uploads/private.jpg','data/venv/python.exe'):
-        path=tmp_path/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture')
+    for name in ('start.py','.env','.env.example','web/app.js','web/.env','web/private.pem','data/uploads/private.jpg','data/venv/python.exe'):
+        path=tmp_path/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('must-not-leak' if path.name=='.env' else 'fixture')
     output=package_portable.package(tmp_path/'portable.zip',include_prefabs=False)
     with zipfile.ZipFile(output) as archive:
         names=archive.namelist()
     assert 'realityforge/start.py' in names and 'realityforge/web/app.js' in names
-    assert not any(part in name for name in names for part in ('.env','.pem','uploads','venv'))
+    assert 'realityforge/.env.example' in names
+    assert not any(part in name for name in names if not name.endswith('.env.example') for part in ('.env','.pem','uploads','venv'))
+    with zipfile.ZipFile(output) as archive:
+        assert all(b'must-not-leak' not in archive.read(name) for name in names)

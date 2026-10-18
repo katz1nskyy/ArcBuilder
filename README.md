@@ -47,7 +47,7 @@ The source is pinned at `third_party/arnis`, Git commit **c96872e0fa21573402d1b7
 
 - The supplied main-branch ZIP is newer than the stable release and differs in 44 Rust files. This integration pins the official 3.3.0 release; it does not claim those later main-branch changes.
 - The primary native world targets **Java 1.21.4**, DataVersion 4189. Do not open it in 1.20.4. Arnis uses its normal build-height behavior; experimental tall-world packs are not enabled.
-- Overture buildings and Mapillary photo facades are explicitly disabled for the requested OSM-only scope. The checkbox selects upstream `geo-terrain` versus `geo-only`; interiors are optional. Other engine algorithms and built-in assets remain upstream behavior.
+- Overture augmentation is enabled automatically. Native OSM-priority deduplication and additive height/floor enrichment are retained. Mapillary facades are enabled automatically when backend credentials are configured, with normal procedural buildings when imagery is unavailable. The checkbox selects upstream `geo-terrain` versus `geo-only`; interiors are optional. Other engine algorithms and built-in assets remain upstream behavior.
 - Default ground elevation and geographic projection follow Arnis. Complete OSM is supplied through its supported `--file` path, using the upstream feature query. The request timeout is 60 seconds rather than upstream 360 seconds; a bounded unfiltered OSM API fallback exists for 250 m areas. Incomplete data or public-source failures can still affect results.
 - The native Java ZIP retains Arnis's biomes, lighting, scheduled ticks, maps, resource packs, datapacks and entity artwork. The schematic preserves selected-area block states and NBT, including relative hanging-entity anchors, but cannot embed map-data files or resource packs; map-based signs need the native world/resources to appear correctly.
 - Native architecture and regional trees remain Arnis-generated. RealityForge removes advertising maps/thumbnails, restores whole empty cells between genuinely detached footprints when safe, and adds compatible local prefabs. Only affected chunks are patched; their heightmaps are rebuilt and lighting recalculates on load. Connected buildings are preserved.
@@ -59,7 +59,7 @@ The source is pinned at `third_party/arnis`, Git commit **c96872e0fa21573402d1b7
 
 ## Existing photo and scene functionality
 
-Photo upload/crop/metadata controls, annotations, Google Maps coordinate parsing, `scene.json`, downloads and installation remain available. **Python compatibility · 1.20.4** retains the previous photo-material styling and manual asset edits. Those edits are not painted over native Arnis output during this OSM-only integration. See `PYTHON_COMPATIBILITY.md` for that backend's guide.
+Photo upload/crop/metadata controls, annotations, Google Maps coordinate parsing, `scene.json`, downloads and installation remain available. **Python compatibility · 1.20.4** retains the previous photo-material styling and manual asset edits. Those edits are not painted over native Arnis output in the geographic backend. See `PYTHON_COMPATIBILITY.md` for that backend's guide.
 
 Synthetic demos remain clearly labelled. The prepared Arnis demo can preview offline from local artifacts; creating a fresh Arnis world may request public terrain/land-cover data. The Python demo remains fully offline after dependencies are installed.
 
@@ -84,3 +84,17 @@ Arnis © 2022–2026 Louis Erbkamm and contributors, Apache-2.0: https://github.
 Geography: © OpenStreetMap contributors, ODbL. Elevation, ESA WorldCover, canopy height, ecoregions, built-in artwork and other upstream dependencies retain the credits in `third_party/arnis-notices/CREDITS.html`. See `THIRD_PARTY.md`.
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+## Backend Mapillary configuration
+
+Copy `.env.example` to `.env` beside `start.py`, then replace the placeholder:
+
+```dotenv
+MAPILLARY_TOKEN=PASTE_YOUR_MAPILLARY_ACCESS_TOKEN_HERE
+```
+
+The process environment takes precedence over `.env`. The token is passed only in the native child environment, never in arguments, browser requests, job metadata or frontend code. Native log output is redacted before it is saved; exports are checked for unexpected credential content. `.env` is ignored and excluded from portable ZIPs. Restart with Ctrl+C followed by `npm run dev` (or `python start.py`). Every geographic generation attempts Overture and, when configured, Mapillary. Python compatibility mode retains its existing separate implementation.
+
+Choose **Minecraft blocks** for portable `.schem` facade materials, or **Photo panels + blocks** for actual photographs in the Java world. Photo panels require its bundled resource pack; standalone schematics do not bundle resource-pack textures, and the browser approximates them. Native confidence/visibility gates retain procedural facades where imagery is missing, unsuitable, or fetching fails. Large cold-cache Mapillary areas may be skipped by the native engine. At one block/metre the engine primarily applies facade colours; photo-derived window/door classes require two blocks/metre.
+
+Reports record source availability, extra footprints, enriched OSM heights and matched facades. Native Overture deduplication uses source IDs and centroid/bounding-box checks; it is not an exact polygon non-overlap guarantee. Generated world and schematic metadata retain [Overture attribution](https://docs.overturemaps.org/attribution/) and any photographer/image credits required by [Mapillary's imagery licence](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data). Street-photo matching has not been verified live without a configured local credential.

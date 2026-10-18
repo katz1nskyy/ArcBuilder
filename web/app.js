@@ -352,24 +352,58 @@ async function upload(files){
   try{const result=await api('/api/photos',{method:'POST',body:form});const [lat,lon]=center();for(const photo of result.photos)state.photos.push({...photo,lat:photo.exif_lat??lat,lon:photo.exif_lon??lon,style:'auto',radius_m:80,projection_setting:'auto',heading:photo.heading??(photo.exif_heading_reference==='true'?photo.exif_heading:null),fov:photo.fov||70,estimated_distance_m:25,tree_style:'auto'});renderPhotos();toast('Photos added. Check their position, direction and tree style.');}
   catch(error){toast(error.message,true);}finally{$('photo-files').disabled=false;$('photo-files').value='';}
 }
+let timingJob=null,timingReceived=0;
+const duration=seconds=>{if(seconds>0&&seconds<1)return '<1s';const s=Math.max(0,Math.round(seconds));return s<60?`${s}s`:`${Math.floor(s/60)}m ${s%60}s`;};
+function renderTiming(){
+  if(!timingJob)return;
+  const job=timingJob,timing=job.timing,running=job.status==='running',delta=running?(Date.now()-timingReceived)/1000:0;
+  $('pipeline-panel').dataset.state=job.status;
+  if(job.status==='queued'){$('pipeline-eta').textContent='Waiting for the local generator';$('pipeline-elapsed').textContent='Queued';return;}
+  if(!timing){$('pipeline-eta').textContent=job.status==='complete'?'Complete':'Measuring this build…';return;}
+  $('pipeline-elapsed').textContent=`Elapsed ${duration(timing.elapsed_seconds+delta)}`;
+  if(job.status==='complete')$('pipeline-eta').textContent=`Finished in ${duration(timing.elapsed_seconds)}`;
+  else if(job.status==='failed')$('pipeline-eta').textContent='Build stopped';
+  else{
+    const low=Math.max(1,timing.remaining_low_seconds-delta),high=Math.max(low+1,timing.remaining_high_seconds-delta);
+    $('pipeline-eta').textContent=`About ${duration(low)}–${duration(high)} remaining`;
+  }
+  $('estimate-basis').textContent=(timing.revising_estimate?'Taking longer than earlier estimates; updating the range. ':'')+(timing.sample_count?`Based on ${timing.sample_count} similar local ${timing.sample_count===1?'build':'builds'} (${timing.basis}).`:'Initial estimate; accuracy improves after measured builds.');
+  document.querySelectorAll('.pipeline-step').forEach((step,i)=>{
+    const part=timing.steps[i],active=part.status==='active'&&running;
+    step.classList.toggle('active',active);step.classList.toggle('complete',part.status==='complete');
+    step.classList.toggle('indeterminate',active&&(part.progress===null||part.progress===0));
+    const bar=step.querySelector('.step-track'),fill=step.querySelector('.step-fill');
+    fill.style.width=`${part.progress??0}%`;
+    if(part.progress===null||active&&part.progress===0)bar.removeAttribute('aria-valuenow');else bar.setAttribute('aria-valuenow',part.progress);
+    bar.setAttribute('aria-valuetext',part.status==='complete'?`Complete in ${duration(part.elapsed_seconds)}`:active?'Working':job.status==='failed'?'Stopped':'Waiting');
+    step.querySelector('.step-time').textContent=part.status==='complete'?`Done · ${duration(part.elapsed_seconds)}`:active?`${duration(part.elapsed_seconds+delta)} elapsed`:part.status==='pending'?(job.status==='failed'?'Not started':`Next · about ${duration(part.expected_seconds)}`):'Stopped';
+  });
+}
+setInterval(renderTiming,1000);
 function progress(job){
-  const stageMessages={engine:'Preparing the world generator…',geography:'Fetching map data for the selected area…',model:'Building the environment and placing details…',world:'Writing the Minecraft world…',schematic:'Preparing the schematic…',package:'Packaging your downloads…',complete:'World generated. Your downloads are ready.'};
-  $('pipeline-message').textContent=job.error||stageMessages[job.stage]||'Preparing your build…';$('pipeline-percent').textContent=job.status==='failed'?'NEEDS ATTENTION':`${job.progress}%`;
+  timingJob=job;timingReceived=Date.now();
+  const raw=String(job.message||'Preparing your build…').replace(/\x1b\[[0-9;]*m/g,'').replace(/^\[\d\/7\]\s*/,'').replace(/Arnis Rust:/g,'Generating').replace(/\bArnis\b/g,'World generator');
+  $('pipeline-message').textContent=job.error||raw;
+  $('pipeline-percent').textContent=job.status==='failed'?'NEEDS ATTENTION':job.status==='queued'?'QUEUED':`${Math.round(job.progress)}%`;
   $('progress-bar').style.width=`${job.progress}%`;
   document.querySelector('.progress-track').setAttribute('aria-valuenow',job.progress);
-  const stage=job.progress<30?0:job.progress<65?1:2;
-  document.querySelectorAll('.pipeline-step').forEach((step,i)=>{step.classList.toggle('active',i===stage&&job.status!=='complete');step.classList.toggle('complete',i<stage||job.status==='complete');});
+  if(!job.timing)document.querySelectorAll('.pipeline-step').forEach(step=>{
+    step.classList.remove('active','complete','indeterminate');step.querySelector('.step-fill').style.width=job.status==='complete'?'100%':'0%';
+    step.querySelector('.step-time').textContent=job.status==='complete'?'Done':'Waiting';
+  });
+  renderTiming();
 }
 async function generate(event){
   event.preventDefault();if(state.busy)return;
   state.busy=true;$('generate-button').disabled=true;$('demo-button').disabled=true;$('exports-panel').hidden=true;
+  progress({status:'queued',progress:0,message:'Starting your build…'});
   try{
     updateLocation();
     const photos=state.photos.map(photo=>({id:photo.id,lat:photo.lat,lon:photo.lon,style:photo.style,radius_m:photo.radius_m,heading:photo.heading??null,fov:photo.fov||70,projection:photo.projection_setting||photo.projection||'auto',estimated_distance_m:photo.estimated_distance_m||25,tree_style:photo.tree_style||'auto'}));
     const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value),prefabs:$('use-prefabs').checked});
     state.job=job.id;sessionStorage.setItem('realityforge-job',job.id);
     await pollJob(job.id);
-  }catch(error){toast(error.message,true);$('pipeline-message').textContent=error.message;}
+  }catch(error){toast(error.message,true);progress({...timingJob,status:'failed',error:error.message});}
   finally{state.busy=false;$('generate-button').disabled=false;$('demo-button').disabled=false;}
 }
 async function pollJob(id){
@@ -421,5 +455,11 @@ $('clear-annotations').onclick=()=>{state.annotations=[];renderAnnotations();};
 $('generation-engine').onchange=()=>{const geographic=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!geographic;$('engine-explanation').textContent=geographic?'Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.':'Photo-guided materials and manual scene edits, with simpler building geometry. Exports to Java 1.20.4.';updateLocation();};
 setupPreview();initializeMap();updateLocation();updateAnnotationControls();renderAnnotations();
 try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local server online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} custom builds. Cars adapt to scale; other builds require 1:1. Regional trees adapt to your location.`;const demo=await api('/api/demo');renderScene(demo.scene);
-  const previous=sessionStorage.getItem('realityforge-job');if(previous){const job=await api(`/api/jobs/${previous}`);if(job.status==='complete')await pollJob(previous);}
+  const previous=sessionStorage.getItem('realityforge-job');if(previous){
+    const job=await api(`/api/jobs/${previous}`);
+    if(['complete','running','queued'].includes(job.status)){
+      const active=job.status!=='complete';state.busy=active;$('generate-button').disabled=active;$('demo-button').disabled=active;
+      try{await pollJob(previous);}finally{state.busy=false;$('generate-button').disabled=false;$('demo-button').disabled=false;}
+    }else progress(job);
+  }
 }catch(error){$('engine-status').textContent='Engine unavailable';$('preview-loading').hidden=true;toast(error.message,true);}

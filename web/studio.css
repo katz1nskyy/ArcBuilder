@@ -93,6 +93,23 @@ input[type=checkbox]{accent-color:#bde27b;width:15px;height:15px;flex-shrink:0}
 .pipeline-step{font-size:11px}
 .pipeline-step small{font-size:10px;line-height:1.4;color:#8ca1a9}
 .map-data-warning{padding:14px 18px;border:1px solid #756440;border-radius:10px;background:#28271e;color:#e8d4a4;font-size:12px;line-height:1.6}
+.pipeline-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pipeline-step{display:block;min-width:0;opacity:.5}
+.pipeline-step.active,.pipeline-step.complete{opacity:1}
+.pipeline-step .pipeline-node{float:left;margin-right:8px}
+.pipeline-step .step-copy{display:block;min-height:40px;margin-left:32px;line-height:1.4}
+.step-time{display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+.step-track{height:5px;clear:both;overflow:hidden;border-radius:4px;background:#314149;margin-top:10px}
+.step-fill{height:100%;width:0;background:#b7e676;transition:width .7s ease;border-radius:inherit;position:relative;overflow:hidden}
+.pipeline-step.active .step-fill:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,#e4ffc7,transparent);animation:step-shimmer 1.6s linear infinite}
+.pipeline-step.indeterminate .step-fill{width:100%!important;background:#648547}
+.time-summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#aabcc0;margin-top:13px;font-variant-numeric:tabular-nums}
+.time-summary strong{font-weight:500;color:#d9ecbd}
+#estimate-basis{font-size:11px;margin:8px 0 0;line-height:1.5}
+.pipeline-panel[data-state=failed] .step-fill:after,.pipeline-panel[data-state=complete] .step-fill:after{animation:none}
+@keyframes step-shimmer{to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.step-fill{transition:none}.pipeline-step.active .step-fill:after{animation:none;transform:none}}
+@media(max-width:640px){.pipeline-steps{grid-template-columns:1fr;gap:16px}.pipeline-step .step-copy{min-height:0}.step-track{margin-top:8px}}
 .workspace-note{font-size:11px;color:#90a5ab;gap:9px;padding:0 3px}
 .workspace-note p{line-height:1.7;max-width:none}
 .workspace-note>span{display:none}

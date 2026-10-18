@@ -26,6 +26,7 @@ from .photos import analyze_photo, extract_photo_metadata
 from .pipeline import generate
 from .scene import build_scene
 from .scaling import DEFAULT_METERS_PER_BLOCK, scale_metadata, validate_scale
+from .job_timing import JobTiming, load_history
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -39,6 +40,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="realityforge")
 state_lock = threading.Lock()
 states: dict[str, dict] = {}
+timers: dict[str, JobTiming] = {}
 FILE_NAMES = {"world": "RealityForge-world.zip", "schematic": "realityforge.schem", "model": "scene.obj", "scene": "scene.json", "report": "report.json", "materials": "scene.mtl"}
 FILE_NAMES.update(map_preview="map-preview.png")
 FILE_NAMES.update(mesh="world-mesh.bin")
@@ -169,15 +171,22 @@ def update(job_id, **fields):
 
 
 def run_job(job_id, payload):
+    history=load_history(DATA);timer=JobTiming(payload,history)
+    with state_lock:timers[job_id]=timer
+    def notify_progress(progress,stage,message):
+        timer.advance(progress,stage,message)
+        update(job_id,progress=timer.percent,stage=stage,message=message,timing=timer.snapshot())
     try:
-        update(job_id, status="running")
+        update(job_id, status="running",timing=timer.snapshot())
         result = generate(payload, JOBS / job_id, DATA / "cache",
-                          lambda progress, stage, message: update(job_id, progress=progress, stage=stage, message=message))
+                          notify_progress)
+        timer.finish();timer.save_sample(DATA,history)
         files = {key: f"/api/jobs/{job_id}/files/{key}" for key, name in FILE_NAMES.items() if (JOBS / job_id / name).exists()}
         update(job_id, status="complete", progress=100, stage="complete", message="Your Java world is ready.",
-               files=files, scene_url=f"/api/jobs/{job_id}/scene", stats=result["stats"], warnings=result["report"]["limitations"])
+               files=files, scene_url=f"/api/jobs/{job_id}/scene", stats=result["stats"], warnings=result["report"]["limitations"],timing=timer.snapshot())
     except Exception as exc:
-        update(job_id, status="failed", stage="failed", message="Generation stopped. Your original files are unchanged.", error=str(exc)[:600])
+        timer.finish(False)
+        update(job_id, status="failed", stage="failed", message="Generation stopped. Your original files are unchanged.", error=str(exc)[:600],timing=timer.snapshot())
 
 
 @app.get("/api/health")
@@ -352,7 +361,9 @@ def get_job(job_id: str):
     identifier(job_id)
     with state_lock:
         if job_id in states:
-            return dict(states[job_id])
+            result=dict(states[job_id])
+            if job_id in timers and result['status']=='running':result['timing']=timers[job_id].snapshot()
+            return result
     path = JOBS / job_id / "status.json"
     if not path.exists():
         raise HTTPException(404, "Generation not found")

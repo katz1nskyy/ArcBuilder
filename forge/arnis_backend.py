@@ -103,6 +103,10 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     x0,z0=frame.get('minMcX',0),frame.get('minMcZ',0)
     width,depth=frame.get('maxMcX',width-1)-x0+1,frame.get('maxMcZ',depth-1)-z0+1
     blocks,palette,native=read_java_volume(world,(x0,z0,x0+width,z0+depth))
+    before_frequencies=np.bincount(blocks.ravel(),minlength=len(palette))
+    native_baseline={'non_air_blocks':sum(int(before_frequencies[i]) for i,state in enumerate(palette) if state.split('[')[0] not in {'minecraft:air','minecraft:cave_air','minecraft:void_air'}),
+        'used_block_states':int(np.count_nonzero(before_frequencies)),'custom_prefabs':0,
+        'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}
     changed_columns=np.zeros((depth,width),dtype=bool)
     promotions=remove_promotions(world,blocks,palette,native,changed_columns)
     layers=PlacementMap(osm_features(osm,bbox,request.get('meters_per_block',1)),request.get('meters_per_block',1))
@@ -148,6 +152,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     # Semantic counts are an index, not measurements of Arnis-generated traffic.
     vehicles=sum(prefabs['by_kind'].get(k,0) for k in ('vehicle','bus','streetcar'))
     scene['stats'].update(non_air_blocks=non_air,palette_size=len(state_counts),architectural_blocks=categories,
+        objects=len(scene['objects']),custom_trees=prefabs['by_kind'].get('tree',0),
         person=None,pedestrians=None,vehicle=vehicles,vehicles=vehicles,prefabs_placed=prefabs['placed'],
         vehicle_count_method='Custom additions only; native Arnis vehicles are not counted',photo_dressed_buildings=0,photos_used=0,
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
@@ -184,6 +189,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         'bbox':bbox,'meters_per_block':request.get('meters_per_block',1),'source':scene['data_attribution'],
         'bounds':scene['bounds'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
         'prefabs':prefabs,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'world_patch':patched,'promotion_cleanup':promotions,
+        'before_after':{'native_before_layer':native_baseline,'final_after_layer':{'non_air_blocks':non_air,'used_block_states':len(state_counts),
+            'custom_prefabs':prefabs['placed'],'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}},
         'limitations':scene['limitations'],'elapsed_seconds':round(time.perf_counter()-start,2),
         'attribution':['Arnis ©2022–2026 Louis Erbkamm and contributors, Apache-2.0. '+engine['repository'],
             'OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright',

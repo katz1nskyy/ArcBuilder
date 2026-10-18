@@ -108,6 +108,9 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         "Overture and Mapillary photo facades are disabled for this OSM-only integration. Other generation uses upstream Arnis functionality.",
         "Schematic exports preserve selected-area block states and entity NBT. Native world biomes, lighting, scheduled ticks, maps, resource packs and datapacks remain in the Java-world export.",
         "Minecraft client loading has not been verified."]
+    scene['objects_enabled']=1/float(request.get('meters_per_block',1))>=.3
+    if not scene['objects_enabled']:
+        scene['limitations'].append('Upstream Arnis skips OSM objects below0.3blocks/metre:4and8m/block produce terrain/land cover only. Use1or2m/block for buildings and roads.')
     if demo:scene['limitations'].append('Synthetic demonstration geometry; not a reconstruction of the selected coordinates. Arnis may use geographic land cover at the anchor location.')
     frequencies=np.bincount(blocks.ravel(),minlength=len(palette))
     state_counts={state:int(frequencies[i]) for i,state in enumerate(palette) if frequencies[i]}
@@ -117,6 +120,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['stats'].update(non_air_blocks=non_air,palette_size=len(state_counts),architectural_blocks=categories,
         person=None,pedestrians=None,vehicle=None,vehicles=None,photo_dressed_buildings=0,photos_used=0,
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
+    if not scene['objects_enabled']:scene['stats'].update(building=0,road=0)
     progress(80,'model','Meshing actual Arnis blocks, stairs, slabs, walls and panes for the preview and OBJ')
     mesh=export_block_mesh(blocks,palette,output)
     scene['render_mesh']={'file':'world-mesh.bin','format':mesh['format'],'triangles':mesh['triangles'],'limited':mesh['preview_limited']}

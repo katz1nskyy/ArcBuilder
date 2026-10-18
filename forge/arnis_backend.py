@@ -24,6 +24,7 @@ from .block_mesh import block_color
 from .anvil_patch import patch_java_volume, promotional_frame, remove_promotions
 from .osm_placement import PlacementMap, apply_prefabs, osm_features, preserve_building_gaps
 from .scaling import DEFAULT_METERS_PER_BLOCK, arnis_dimensions, scale_metadata, validate_scale
+from .terrain_integrity import audit_terrain, repair_terrain
 
 
 def command(binary, request, output, osm_path):
@@ -32,13 +33,12 @@ def command(binary, request, output, osm_path):
           '--output-dir',str(output.resolve()),'--scale',str(1/float(request.get('meters_per_block',DEFAULT_METERS_PER_BLOCK))),
           '--mode','geo-terrain' if request.get('terrain') else 'geo-only',
           '--overture=false','--mapillary-facades=false','--map-preview',
-          '--map-item=false','--signage','full',
+          '--map-item=false','--fillground','--signage','full',
           '--interior='+str(bool(options.get('interior',False))).lower()]
     # OSM-only scope: Overture and street-photo scanning are not enabled.
     # Terrain, land cover, buildings, roads, water and vegetation remain upstream.
     if options.get('ground_level') is not None:args+=['--ground-level',str(options['ground_level'])]
     if options.get('max_tree_size'):args+=['--max-tree-size',options['max_tree_size']]
-    if options.get('fillground'):args+=['--fillground']
     if request.get('source')=='demo':
         args+=['--canopy-height=false']
     return args
@@ -105,6 +105,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     promotions=remove_promotions(world,blocks,palette,native,changed_columns)
     layers=PlacementMap(osm_features(osm,bbox,request.get('meters_per_block',1)),request.get('meters_per_block',1))
     spacing=preserve_building_gaps(blocks,palette,layers,changed_columns)
+    blocks,terrain_integrity=repair_terrain(blocks,palette,layers,changed_columns)
     progress(75,'model','Placing compatible local prefabs on mapped surfaces; preserving native regional trees')
     blocks,prefabs,block_entities,entities=apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,request.get('prefabs',True))
     patched=patch_java_volume(world,blocks,palette,native,changed_columns,added_block_entities=block_entities,
@@ -112,6 +113,9 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     del blocks,palette,native
     # Exports and browser mesh always read the final world, including the layer.
     blocks,palette,native=read_java_volume(world,(x0,z0,x0+width,z0+depth))
+    terrain_integrity['java_readback']=audit_terrain(blocks,palette)
+    if terrain_integrity['java_readback']['missing_surface_columns']:
+        raise RuntimeError('Final Java world has incomplete terrain. Export was stopped.')
     scale_info=scale_metadata(bbox,request['meters_per_block'])
     counts=write_world_schematic(output/'realityforge.schem',blocks,palette,native,{'name':request.get('name','RealityForge'),'engine':engine,'bbox':bbox,'scale':scale_info})
     scene=build_scene(osm,bbox,request.get('meters_per_block',1),request.get('photos',[]),annotations=request.get('annotations',[]),enrich=False)
@@ -124,6 +128,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['photo_selections']=request.get('photos',[])
     scene['prefabs']=prefabs
     scene['building_spacing']=spacing
+    scene['terrain_integrity']=terrain_integrity
     for entry in prefabs['placements']:
         x,y,z=entry['position'];pw,ph,pd=entry['dimensions']
         scene['objects'].append({**entry,'center':[x+pw/2,z+pd/2],'base_y':y,'height':ph,
@@ -186,7 +191,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> OSM-guided prefab/gap layer -> final Java Anvil -> exact-state Sponge schematic and preview',
         'bbox':bbox,'meters_per_block':request['meters_per_block'],'blocks_per_meter':scale_info['blocks_per_meter'],'scale':scale_info,'source':scene['data_attribution'],
         'bounds':scene['bounds'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
-        'prefabs':prefabs,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'world_patch':patched,'promotion_cleanup':promotions,
+        'prefabs':prefabs,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'terrain_integrity':terrain_integrity,'world_patch':patched,'promotion_cleanup':promotions,
         'before_after':{'native_before_layer':native_baseline,'final_after_layer':{'non_air_blocks':non_air,'used_block_states':len(state_counts),
             'custom_prefabs':prefabs['placed'],'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}},
         'limitations':scene['limitations'],'elapsed_seconds':round(time.perf_counter()-start,2),

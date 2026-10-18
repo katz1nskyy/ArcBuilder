@@ -83,10 +83,23 @@ def patch_java_volume(world,blocks,palette,native,changed_columns,removed_block_
         remove_be.add(key);add_bes.setdefault((key[0]//16,key[2]//16),[]).append(tag);changed_chunks.add((key[0]//16,key[2]//16))
     min_y,world_height=_dimension_limits(world,native['level'])
     state_tags=[_state_tag(state) for state in palette]
-    touched=0
-    for region in sorted((world/'region').glob('r.*.*.mca')):
+    touched=0;created=0
+    region_paths=set((world/'region').glob('r.*.*.mca'))
+    region_paths.update(world/'region'/f'r.{cx//32}.{cz//32}.mca' for cx,cz in changed_chunks)
+    for region in sorted(region_paths):
         updates={}
-        for cx,cz,chunk in region_chunks(region):
+        chunks={(cx,cz):chunk for cx,cz,chunk in region_chunks(region)} if region.is_file() else {}
+        rx,rz=map(int,region.stem.split('.')[1:])
+        for cx,cz in sorted(changed_chunks):
+            if (cx//32,cz//32)!=(rx,rz) or (cx,cz) in chunks:continue
+            chunks[cx,cz]=n.Compound({'DataVersion':n.Int(native['data_version']),
+                'xPos':n.Int(cx),'zPos':n.Int(cz),'yPos':n.Int(min_y//16),'Status':n.String('minecraft:full'),
+                'LastUpdate':n.Long(0),'InhabitedTime':n.Long(0),'sections':n.List[n.Compound]([]),
+                'block_entities':n.List[n.Compound]([]),'block_ticks':n.List[n.Compound]([]),'fluid_ticks':n.List[n.Compound]([]),
+                'PostProcessing':n.List[n.List[n.Short]]([n.List[n.Short]([]) for _ in range(world_height//16)]),
+                'structures':n.Compound({'starts':n.Compound({}),'References':n.Compound({})})})
+            created+=1
+        for (cx,cz),chunk in sorted(chunks.items()):
             changed=False
             if (cx,cz) in changed_chunks:
                 ax,az=max(x0,cx*16),max(z0,cz*16);bx,bz=min(x0+width,cx*16+16),min(z0+depth,cz*16+16)
@@ -145,7 +158,7 @@ def patch_java_volume(world,blocks,palette,native,changed_columns,removed_block_
             if len(tags)!=len(original) or key in additions:
                 chunk['Entities']=n.List[n.Compound](tags);updates[key]=chunk
         if updates:rewrite_region(path,updates)
-    return {'modified_chunks':touched,'prefab_block_entities':len(added_block_entities),'prefab_entities':sum(len(tags) for chunks in regions.values() for tags in chunks.values())}
+    return {'modified_chunks':touched,'created_terrain_chunks':created,'prefab_block_entities':len(added_block_entities),'prefab_entities':sum(len(tags) for chunks in regions.values() for tags in chunks.values())}
 
 
 def promotional_frame(tag):

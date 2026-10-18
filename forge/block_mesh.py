@@ -223,7 +223,7 @@ def entity_faces(entities,origin,bounds):
                 yield material,_face(axis,hi,row,col,bottom,right,1)
 
 
-def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=2_000_000,entities=(),origin=(0,0,0)):
+def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=None,entities=(),origin=(0,0,0)):
     """Full-resolution OBJ plus compact material-batched browser mesh binary."""
     output=Path(output);batches={};faces=0;vertex=0;preview_triangles=0
     with (output/'scene.obj').open('w',encoding='utf8',newline='\n') as obj:
@@ -236,7 +236,7 @@ def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=2_000_000
             for point in points:obj.write('v '+' '.join(f'{float(v):g}' for v in point)+'\n')
             obj.write(f'f {vertex+1} {vertex+2} {vertex+3} {vertex+4}\n');vertex+=4
             batch=batches.setdefault(material,array('f'))
-            if preview_triangles<max_preview_triangles:
+            if max_preview_triangles is None or preview_triangles<max_preview_triangles:
                 for index in (0,1,2,0,2,3):batch.extend(points[index])
                 preview_triangles+=2
     materials=[];offset=0

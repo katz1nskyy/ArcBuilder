@@ -10,6 +10,8 @@ Select **Arnis Rust · Java 1.21.4**, choose an area, optionally enable terrain 
 
 Use **Search address or place** above the map to find an address, landmark or city. Press Enter or Search, then choose a match to move the pin; the selected area width stays the same. Searches require internet access and use [Photon](https://github.com/komoot/photon) with OpenStreetMap data. Requests are submitted only on demand, limited to one per second and cached locally in memory for one hour. For a private Photon server, set `REALITYFORGE_GEOCODER_URL` to its `/api/` endpoint before starting RealityForge. Search coverage depends on OpenStreetMap; coordinates and Google Maps coordinate links remain available.
 
+The larger map has an **Expand map** control; press Escape or the close button to return. The interface uses plain labels and larger controls while preserving the 3D viewer. **Geographic detail** selects the primary Rust backend; **Photo styling** selects the existing Python backend. Engine branding is removed from the main interface; required notices remain in the source and world exports.
+
 ```powershell
 npm run dev
 .\.venv\Scripts\python.exe -m forge generate --engine arnis --terrain --interior --bbox=-79.3847,43.6521,-79.3817,43.6543 --name "My neighbourhood" --output data\my-arnis-world

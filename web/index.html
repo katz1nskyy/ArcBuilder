@@ -8,6 +8,7 @@
   <title>RealityForge — World builder</title>
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/studio.css">
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
   <script src="/vendor/leaflet.js" defer></script>
   <script type="module" src="/app.js"></script>
@@ -30,25 +31,24 @@
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></symbol>
   </defs></svg>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="RealityForge home"><span class="brand-symbol"><svg class="icon"><use href="#i-cube"/></svg></span><span>Reality<span class="brand-light">Forge</span></span><span class="alpha">LAB</span></a>
-    <div class="topbar-center"><span class="nav-active">World builder</span><span class="nav-divider"></span><span class="muted small">From place to playable</span></div>
+    <a class="brand" href="/" aria-label="RealityForge home"><span class="brand-symbol"><svg class="icon"><use href="#i-cube"/></svg></span><span>Reality<span class="brand-light">Forge</span></span></a>
+    <div class="topbar-center"><span class="nav-active">World builder</span></div>
     <div class="topbar-right"><span class="engine-state"><i id="engine-dot"></i><span id="engine-status">Connecting</span></span><button id="demo-button" class="button button-small button-outline"><svg class="icon"><use href="#i-spark"/></svg>Try a demo</button></div>
   </header>
 
   <main class="workspace">
-    <div class="workspace-heading"><div><div class="eyebrow">REAL WORLD → MINECRAFT JAVA</div><h1>A place you know. A world you can explore.</h1><p>Choose your neighbourhood. Add your perspective. Make it playable.</p></div><div class="edition"><span class="edition-mark">J</span><div>Java Edition<span id="export-target-version">1.21.4 world export</span></div></div></div>
+    <div class="workspace-heading"><div><h1>World builder</h1><p>Find a location. Choose your area. Export it to Minecraft Java.</p></div><div class="edition"><span class="edition-mark">J</span><div>Java Edition<span id="export-target-version">1.21.4 world export</span></div></div></div>
     <div class="builder-layout">
       <aside class="config-panel" aria-label="World configuration">
         <form id="world-form">
           <section class="config-section location-section">
-            <div class="section-heading"><h2><span class="step-number">01</span>Choose a place</h2><span class="section-tag">MAP DATA</span></div>
-            <label class="field-label" for="world-name">World name</label><input id="world-name" name="name" value="My neighbourhood" maxlength="70" required>
+            <div class="section-heading"><h2>Location</h2><span class="section-tag">OPENSTREETMAP</span></div>
             <label class="field-label" for="address-search">Search address or place</label>
             <div class="inline-input address-search-bar"><input id="address-search" type="text" placeholder="100 Queen St W, Toronto" maxlength="250" autocomplete="off" aria-describedby="address-search-status"><button type="button" id="search-address" class="button button-outline">Search</button></div>
             <p id="address-search-status" class="helper" role="status" aria-live="polite">Enter an address, landmark or city, then choose a result.</p>
             <div id="address-results" class="address-results" aria-label="Address search results" hidden></div>
             <p class="helper address-attribution">Search: <a href="https://photon.komoot.io/" target="_blank" rel="noopener noreferrer">Photon</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></p>
-            <div class="map-wrap"><div id="map" role="region" aria-label="Location map, click to set the centre or place a selected annotation"></div><span class="map-hint" id="map-click-hint">Click the map to move your area</span><span id="map-offline" class="map-offline" hidden>Map tiles unavailable. Coordinates still work.</span></div>
+            <div class="map-wrap" id="map-wrap"><div id="map" role="region" aria-label="Location map, click to set the centre or place a selected annotation"></div><button type="button" id="expand-map" class="map-expand" aria-label="Expand map" aria-expanded="false" title="Expand map"><svg class="icon"><use href="#i-expand"/></svg></button><span class="map-hint" id="map-click-hint">Click the map to move your area</span><span id="map-offline" class="map-offline" hidden>Map tiles unavailable. Coordinates still work.</span></div>
             <div class="coordinate-row"><label>Latitude<input id="latitude" type="number" value="43.6532" step="any" min="-85" max="85" required></label><label>Longitude<input id="longitude" type="number" value="-79.3832" step="any" min="-180" max="180" required></label></div>
             <label class="field-label" for="coverage">Area width <span>A square centred on your pin</span></label>
             <div class="segmented" id="coverage-options" role="group" aria-label="Area width"><button type="button" data-coverage="250" class="active" aria-pressed="true">250 m</button><button type="button" data-coverage="500" aria-pressed="false">500 m</button><button type="button" data-coverage="1000" aria-pressed="false">1 km</button><button type="button" data-coverage="5000" aria-pressed="false">5 km</button><button type="button" data-coverage="custom" aria-pressed="false">Custom</button></div>
@@ -68,24 +68,25 @@
           </section>
 
           <section class="config-section">
-            <div class="section-heading"><h2><span class="step-number">02</span>Add your perspective</h2><span class="optional">OPTIONAL</span></div>
+            <div class="section-heading"><h2>Photo references</h2><span class="optional">OPTIONAL</span></div>
             <label for="photo-files" class="upload-zone" id="upload-zone"><span class="upload-icon"><svg class="icon"><use href="#i-photo"/></svg></span><strong>Drop photos or a panorama</strong><span>or <span class="lime-text">browse files</span> · JPG, PNG, WebP</span><input id="photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-            <p class="helper">Photos guide nearby building palettes and hand-built assets. This prototype does not recover exact 3D shapes from an image.</p>
+            <p class="helper">Photos guide materials and vegetation estimates in photo styling mode. They do not reconstruct exact 3D geometry.</p>
             <div id="photo-list" class="photo-list" aria-live="polite"></div>
           </section>
 
           <section class="config-section settings-section">
-            <div class="section-heading"><h2><span class="step-number">03</span>Make it yours</h2></div>
-            <div class="settings-row"><label for="generation-engine">World generator<span>Arnis is the primary OSM engine</span></label><select id="generation-engine"><option value="arnis">Arnis Rust · Java 1.21.4</option><option value="legacy">Python compatibility · 1.20.4</option></select></div>
-            <p class="helper" id="engine-explanation">Arnis renders OSM architecture and terrain. Photo styling and manual asset edits apply through Python compatibility mode.</p>
-            <label class="check-label"><input id="arnis-interior" type="checkbox">Generate Arnis building interiors</label>
+            <div class="section-heading"><h2>Generation</h2></div>
+            <label class="field-label" for="world-name">World name</label><input id="world-name" name="name" value="My neighbourhood" maxlength="70" required>
+            <div class="settings-row"><label for="generation-engine">Build mode</label><select id="generation-engine"><option value="arnis">Geographic detail · 1.21.4</option><option value="legacy">Photo styling · 1.20.4</option></select></div>
+            <p class="helper" id="engine-explanation">Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.</p>
+            <label class="check-label"><input id="arnis-interior" type="checkbox">Generate building interiors</label>
             <div class="settings-row"><label for="resolution">World scale<span>1 m/block recommended for houses</span></label><select id="resolution"><option value="1">1 m / block · detailed</option><option value="2">2 m / block · coarse homes</option><option value="3">3 m / block · coarse homes</option><option value="4">4 m / block · terrain only</option><option value="8">8 m / block · terrain only</option></select></div>
-            <label class="check-label"><input id="use-prefabs" type="checkbox" checked>Use compatible local prefabs</label><p class="helper" id="prefab-status">Regional Arnis trees are selected automatically. Custom prefabs require 1 m/block.</p>
+            <label class="check-label"><input id="use-prefabs" type="checkbox" checked>Add compatible custom builds</label><p class="helper" id="prefab-status">Regional trees adapt to the location. Custom builds require 1 m/block.</p>
             <p id="scale-note" class="helper">1 m per block keeps the most street-level detail. Larger areas automatically use a coarser scale to fit.</p>
             <label class="toggle-row" for="terrain"><span>Use terrain elevation<span>When elevation data is available</span></span><input id="terrain" type="checkbox"><span class="toggle" aria-hidden="true"></span></label>
             <div class="size-summary"><svg class="icon"><use href="#i-grid"/></svg><span id="size-summary">250 × 250 blocks</span><span id="area-summary">0.06 km²</span></div>
           </section>
-          <div class="generate-wrap"><button id="generate-button" type="submit" class="button button-primary"><svg class="icon"><use href="#i-cube"/></svg><span id="generate-label">Generate Java world</span><svg class="icon arrow"><use href="#i-arrow"/></svg></button><p>Arnis engine → Java world + schematic</p></div>
+          <div class="generate-wrap"><button id="generate-button" type="submit" class="button button-primary"><svg class="icon"><use href="#i-cube"/></svg><span id="generate-label">Generate Java world</span><svg class="icon arrow"><use href="#i-arrow"/></svg></button><p>Java world · Schematic · 3D model</p></div>
         </form>
       </aside>
 
@@ -103,7 +104,7 @@
           <div class="scene-stats"><div><span class="stat-label">BUILDINGS</span><strong id="stat-buildings">—</strong></div><div><span class="stat-label">ROADS</span><strong id="stat-roads">—</strong></div><div><span class="stat-label">TREES</span><strong id="stat-trees">—</strong></div><div><span class="stat-label">PEOPLE</span><strong id="stat-people">—</strong></div><div><span class="stat-label">VEHICLES</span><strong id="stat-vehicles">—</strong></div><div><span class="stat-label">COVERAGE</span><strong id="stat-coverage">—</strong></div><span class="stats-caption" id="stats-caption">A semantic scene, ready to become blocks.</span></div>
         </div>
 
-        <div class="pipeline-panel"><div class="pipeline-title"><div><h2>Your world, one layer at a time</h2><p id="pipeline-message">Map geometry sets the structure. Your photos give it character.</p></div><span id="pipeline-percent">READY WHEN YOU ARE</span></div><div class="pipeline-steps"><div class="pipeline-step" data-stage="0"><span class="pipeline-node">01</span><span>Gather the place<small>Maps + your photos</small></span></div><div class="pipeline-connector"></div><div class="pipeline-step" data-stage="1"><span class="pipeline-node">02</span><span>Build the scene<small>Semantic 3D model</small></span></div><div class="pipeline-connector"></div><div class="pipeline-step" data-stage="2"><span class="pipeline-node">03</span><span>Make it playable<small>Schematic + Java world</small></span></div></div><div class="progress-track" role="progressbar" aria-label="World generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div></div></div>
+        <div class="pipeline-panel"><div class="pipeline-title"><div><h2>Build progress</h2><p id="pipeline-message">Choose an area on the map, then generate your world.</p></div><span id="pipeline-percent">READY</span></div><div class="pipeline-steps"><div class="pipeline-step" data-stage="0"><span class="pipeline-node">01</span><span>Fetch map data<small>Location + coverage</small></span></div><div class="pipeline-connector"></div><div class="pipeline-step" data-stage="1"><span class="pipeline-node">02</span><span>Generate world<small>Buildings + environment</small></span></div><div class="pipeline-connector"></div><div class="pipeline-step" data-stage="2"><span class="pipeline-node">03</span><span>Export files<small>Java world + schematic</small></span></div></div><div class="progress-track" role="progressbar" aria-label="World generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div></div></div>
 
         <div class="exports-panel" id="exports-panel" hidden><div class="exports-title"><div><span class="eyebrow">READY TO EXPLORE</span><h2>Your world is ready.</h2><p>Unzip the world into Minecraft Java’s <code>saves</code> folder.</p></div><a id="download-world" class="button button-primary" download><svg class="icon"><use href="#i-download"/></svg>Download Java world</a></div><div class="secondary-downloads"><a id="download-schematic" download><svg class="icon"><use href="#i-download"/></svg>Schematic <span>.schem</span></a><a id="download-model" download><svg class="icon"><use href="#i-download"/></svg>3D model <span>.obj</span></a><a id="download-scene" download>Scene <span>.json</span></a><a id="download-report" download>Build report <svg class="icon"><use href="#i-external"/></svg></a></div><details class="import-help"><summary>How to open your world in Minecraft</summary><ol><li>Download and unzip the Java world ZIP.</li><li>Copy the extracted world folder (the one with <code>level.dat</code>) into <code>%APPDATA%\.minecraft\saves</code> on Windows.</li><li>Launch Minecraft Java <span id="import-target-version">1.21.4</span> or newer, choose Singleplayer, and open your world. Use Creative flight to explore.</li></ol><p>For WorldEdit, put the <code>.schem</code> file in its schematics folder, then use <code>//schem load filename</code> and <code>//paste</code>.</p></details></div>
         <div class="workspace-note"><svg class="icon"><use href="#i-pin"/></svg><p id="provenance-note">Live builds use OpenStreetMap. The sample is a synthetic neighbourhood, included for a reliable offline demo. Photo styling is an approximation.</p><span>BUILT FOR EXPLORING</span></div>
@@ -111,5 +112,6 @@
     </div>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="map-backdrop" class="map-backdrop" hidden></div>
 </body>
 </html>

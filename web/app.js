@@ -40,7 +40,7 @@ function updateLocation(fit=false) {
   $('resolution').value=String(scale);
   $('size-summary').textContent=`${Math.ceil(width/scale-1e-7)} × ${Math.ceil(depth/scale-1e-7)} blocks`;
   $('area-summary').textContent=`${(width*depth/1e6).toFixed(2)} km²`;
-  $('scale-note').textContent=$('generation-engine').value==='arnis'&&scale>=4?'Terrain overview: Arnis omits buildings and roads at 4–8 m/block. Choose a smaller area at 1 m/block for detailed homes and prefabs.':scale>1?`Coarse housing at ${scale} m/block: narrower gaps, windows and doors cannot be represented accurately. Detailed custom prefabs are skipped. Use 1 m/block for residential areas.`:'1 m per block preserves the most house spacing and architectural detail. Custom prefabs retain their original blocks. Larger areas may require a coarser overview.';
+  $('scale-note').textContent=$('generation-engine').value==='arnis'&&scale>=4?'Terrain overview: buildings and roads are omitted at 4–8 m/block. Choose a smaller area at 1 m/block for detailed homes and custom builds.':scale>1?`${scale} m/block simplifies houses, narrow gaps, windows and doors. Custom builds are skipped. Choose 1 m/block for detailed neighbourhoods.`:'1 m/block keeps detailed houses, their spacing, and custom builds. Larger areas may need a coarser overview.';
   $('google-map-link').href=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
   $('streetview-link').href=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
 }
@@ -48,7 +48,7 @@ function setSource(source) {
   state.source=source;
   $('demo-button').innerHTML=source==='demo'?'Use live map':'Try a demo';
   $('generate-label').textContent=source==='demo'?'Generate demo world':'Generate Java world';
-  $('provenance-note').textContent=source==='demo'?'Offline demo selected. The neighbourhood is synthetic; coordinates are only an anchor. Photo-guided styling still works.':'Live generation uses OpenStreetMap at your selected coordinates. Photos guide materials; hidden geometry and architectural details are approximated.';
+  $('provenance-note').textContent=source==='demo'?'This sample is a synthetic neighbourhood. Generate it to try the export options.':'Street layouts and footprints come from OpenStreetMap. Unmapped details are estimated.';
 }
 function initializeMap(){
   if(!window.L){$('map-offline').hidden=false;return;}
@@ -59,6 +59,20 @@ function initializeMap(){
   rectangle=L.rectangle([[0,0],[0,0]],{color:'#5e7e32',weight:2,fillColor:'#b5de70',fillOpacity:.18}).addTo(map);
   map.on('click',e=>{if(state.busy)return;if($('annotation-kind').value!=='navigate'){addAnnotation(e.latlng.lat,e.latlng.lng);return;}$('latitude').value=e.latlng.lat.toFixed(6);$('longitude').value=e.latlng.lng.toFixed(6);$('use-bbox').checked=false;setSource('live');updateLocation();});
   updateLocation(true);
+  new ResizeObserver(()=>map.invalidateSize({pan:false})).observe($('map'));
+}
+
+function toggleMap(expanded=!$('map-wrap').classList.contains('map-expanded')){
+  $('map-wrap').classList.toggle('map-expanded',expanded);$('map-backdrop').hidden=!expanded;
+  document.body.classList.toggle('map-open',expanded);
+  $('expand-map').setAttribute('aria-expanded',String(expanded));
+  $('expand-map').setAttribute('aria-label',expanded?'Close expanded map':'Expand map');
+  $('expand-map').title=expanded?'Close map (Esc)':'Expand map';
+  $('expand-map').querySelector('use').setAttribute('href',expanded?'#i-close':'#i-expand');
+  if(expanded){$('map-wrap').setAttribute('role','dialog');$('map-wrap').setAttribute('aria-modal','true');$('map-wrap').setAttribute('aria-label','Expanded location map');}
+  else{for(const name of ['role','aria-modal','aria-label'])$('map-wrap').removeAttribute(name);}
+  $('expand-map').focus();
+  requestAnimationFrame(()=>{if(map){map.invalidateSize({pan:false});updateLocation(true);}});
 }
 
 let addressSearchVersion=0, addressSearchPending=false;
@@ -212,7 +226,7 @@ function setupPreview(){
 }
 async function renderScene(scene,meshUrl=null){
   state.scene=scene;$('preview-loading').hidden=true;
-  $('scene-name').textContent=scene.name||'Generated neighbourhood';$('scene-source').textContent=scene.engine?`ARNIS · ${scene.source==='demo'?'SYNTHETIC DEMO':'LIVE OSM'}`:scene.source==='demo'?'SYNTHETIC DEMO':'LIVE MAP DATA';
+  $('scene-name').textContent=scene.name||'Generated neighbourhood';$('scene-source').textContent=scene.source==='demo'?'SAMPLE WORLD':'LIVE MAP DATA';
   $('export-target-version').textContent=`${scene.target_version||'1.20.4'} world export`;
   $('import-target-version').textContent=scene.target_version||'1.20.4';
   $('scene-dimensions').textContent=`${scene.bounds.width} × ${scene.bounds.depth} blocks`;
@@ -220,7 +234,7 @@ async function renderScene(scene,meshUrl=null){
   $('stat-trees').previousElementSibling.textContent=scene.engine?'MAPPED TREES':'TREES';
   $('stat-vehicles').previousElementSibling.textContent=scene.engine?'ADDED VEHICLES':'VEHICLES';
   $('stat-coverage').textContent=`${Math.round(Math.max(scene.bounds.width,scene.bounds.depth)*scene.meters_per_block)} m`;
-  $('stats-caption').textContent=scene.stats.photo_dressed_buildings?`${scene.stats.photo_dressed_buildings} buildings dressed from photos.`:'Map-shaped. Hand-built details.';
+  $('stats-caption').textContent=scene.stats.photo_dressed_buildings?`${scene.stats.photo_dressed_buildings} buildings styled from photos.`:'Map-based environment';
   if(!renderer)return;
   if(model){model.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const mat of Array.isArray(o.material)?o.material:[o.material])mat.dispose();}});worldScene.remove(model);}
   for(const value of materialCache.values())value.dispose();materialCache.clear();
@@ -229,11 +243,11 @@ async function renderScene(scene,meshUrl=null){
   model=new THREE.Group();worldScene.add(model);
   const {width,depth}=scene.bounds;
   if(scene.render_mesh){
-    $('stats-caption').textContent=`Arnis ${scene.engine.version} · ${Number(scene.stats.architectural_blocks?.stairs||0).toLocaleString()} stair blocks · ${Number(scene.stats.palette_size||0)} block states · ${scene.prefabs?.placed||0} custom prefabs`;
+    $('stats-caption').textContent=`${scene.meters_per_block} m/block · ${scene.prefabs?.placed||0} custom builds · Java ${scene.target_version||'1.21.4'}`;
     $('stat-vehicles').previousElementSibling.textContent='ADDED VEHICLES';
     const url=meshUrl||scene.render_mesh.url;
     try{
-      if(!url)throw new Error('The native Arnis preview mesh is not available for this scene.');
+      if(!url)throw new Error('The world preview is not available for this scene.');
       const response=await fetch(url);if(!response.ok)throw new Error('The native preview mesh could not be loaded.');
       const buffer=await response.arrayBuffer();if(state.scene!==scene)return;
       const bytes=new DataView(buffer),headerSize=bytes.getUint32(0,true);
@@ -331,7 +345,8 @@ async function upload(files){
   catch(error){toast(error.message,true);}finally{$('photo-files').disabled=false;$('photo-files').value='';}
 }
 function progress(job){
-  $('pipeline-message').textContent=job.error||job.message;$('pipeline-percent').textContent=job.status==='failed'?'NEEDS ATTENTION':`${job.progress}%`;
+  const stageMessages={engine:'Preparing the world generator…',geography:'Fetching map data for the selected area…',model:'Building the environment and placing details…',world:'Writing the Minecraft world…',schematic:'Preparing the schematic…',package:'Packaging your downloads…',complete:'World generated. Your downloads are ready.'};
+  $('pipeline-message').textContent=job.error||stageMessages[job.stage]||'Preparing your build…';$('pipeline-percent').textContent=job.status==='failed'?'NEEDS ATTENTION':`${job.progress}%`;
   $('progress-bar').style.width=`${job.progress}%`;
   document.querySelector('.progress-track').setAttribute('aria-valuenow',job.progress);
   const stage=job.progress<30?0:job.progress<65?1:2;
@@ -358,7 +373,7 @@ async function pollJob(id){
       const scene=await api(job.scene_url);await renderScene(scene,job.files.mesh);
       for(const key of ['world','schematic','model','scene','report'])$(`download-${key}`).href=job.files[key];
       let mtl=$('download-materials');if(job.files.materials){if(!mtl){mtl=document.createElement('a');mtl.id='download-materials';mtl.textContent='Model colours .mtl';mtl.download='';document.querySelector('.secondary-downloads').append(mtl);}mtl.href=job.files.materials;}
-      $('exports-panel').hidden=false;$('provenance-note').textContent=(scene.source==='demo'?'Synthetic demo. ':'Live map generation. ')+scene.limitations.join(' ');
+      $('exports-panel').hidden=false;$('provenance-note').textContent=scene.source==='demo'?'Sample world: synthetic geography for trying the generator.':'Built from OpenStreetMap footprints and street layouts. Buildings and furnishings include estimates. See the build report for details.';
       let install=$('install-world');if(!install){install=document.createElement('button');install.type='button';install.id='install-world';install.className='button button-outline';install.textContent='Install in Minecraft saves';install.onclick=async()=>{install.disabled=true;try{const result=await post(`/api/jobs/${state.job}/install`,{});$('pipeline-message').textContent=`${result.message} ${result.path}`;toast('Installed in a new Minecraft save folder.');}catch(error){toast(error.message,true);}finally{install.disabled=false;}};document.querySelector('.secondary-downloads').append(install);}
       toast('Your Minecraft Java world is ready.');return;
     }
@@ -367,6 +382,16 @@ async function pollJob(id){
 }
 
 $('world-form').addEventListener('submit',generate);
+$('expand-map').onclick=()=>toggleMap();
+$('map-backdrop').onclick=()=>toggleMap(false);
+document.addEventListener('keydown',event=>{
+  if(!$('map-wrap').classList.contains('map-expanded'))return;
+  if(event.key==='Escape')toggleMap(false);
+  if(event.key==='Tab'){
+    const items=[...$('map-wrap').querySelectorAll('button,a[href],[tabindex="0"]')].filter(item=>!item.disabled&&item.getClientRects().length);
+    if(items.length){event.preventDefault();const index=items.indexOf(document.activeElement);items[(index+(event.shiftKey?-1:1)+items.length)%items.length].focus();}
+  }
+});
 $('search-address').onclick=searchAddress;
 $('address-search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchAddress();}else if(event.key==='Escape'){clearAddressResults();}});
 $('address-search').addEventListener('input',()=>{addressSearchVersion++;clearAddressResults();$('address-search-status').textContent='Enter an address, landmark or city, then choose a result.';});
@@ -385,8 +410,8 @@ $('toggle-grid').onclick=()=>{const visible=$('toggle-grid').getAttribute('aria-
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('preview-panel').requestFullscreen();}catch{toast('Fullscreen is unavailable in this browser.');}};
 $('annotation-kind').onchange=updateAnnotationControls;
 $('clear-annotations').onclick=()=>{state.annotations=[];renderAnnotations();};
-$('generation-engine').onchange=()=>{const arnis=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!arnis;$('engine-explanation').textContent=arnis?'Arnis renders OSM architecture and terrain. Photo styling and manual asset edits apply through Python compatibility mode.':'Python compatibility preserves photo styling and manual scene edits. Its Minecraft generation is simpler than Arnis.';updateLocation();};
+$('generation-engine').onchange=()=>{const geographic=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!geographic;$('engine-explanation').textContent=geographic?'Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.':'Photo-guided materials and manual scene edits, with simpler building geometry. Exports to Java 1.20.4.';updateLocation();};
 setupPreview();initializeMap();updateLocation();updateAnnotationControls();renderAnnotations();
-try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local engine online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} local prefabs available at 1 m/block. ${catalog.regional_trees}`;const demo=await api('/api/demo');renderScene(demo.scene);
+try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local server online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} custom builds available at 1 m/block. Regional trees adapt to your location.`;const demo=await api('/api/demo');renderScene(demo.scene);
   const previous=sessionStorage.getItem('realityforge-job');if(previous){const job=await api(`/api/jobs/${previous}`);if(job.status==='complete')await pollJob(previous);}
 }catch(error){$('engine-status').textContent='Engine unavailable';$('preview-loading').hidden=true;toast(error.message,true);}

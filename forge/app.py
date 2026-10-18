@@ -123,7 +123,8 @@ class GenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str = Field(default="RealityForge", min_length=1, max_length=80)
     bbox: list[float] = Field(min_length=4, max_length=4)
-    meters_per_block: Literal[1, 2, 4, 8] = 1
+    meters_per_block: Literal[1, 2, 3, 4, 8] = 1
+    prefabs: bool = True
     source: Literal["live", "demo"] = "live"
     engine: Literal["arnis", "legacy"] = "arnis"
     arnis: ArnisOptions = Field(default_factory=ArnisOptions)
@@ -176,6 +177,14 @@ def run_job(job_id, payload):
 @app.get("/api/health")
 def health():
     return {"status": "ok", "name": "RealityForge", "version": "0.2.0", "engine": "Arnis 3.3.0 (Rust)", "target": "Java 1.21.4"}
+
+
+@app.get("/api/prefabs")
+def prefab_status():
+    from .prefab_catalog import load_catalog
+    catalog = load_catalog()
+    return {"available": len(catalog["assets"]), "skipped": len(catalog.get("skipped", [])),
+            "regional_trees": "Arnis automatically selects its embedded regional/ecoregion tree packs."}
 
 
 @app.get("/api/demo")

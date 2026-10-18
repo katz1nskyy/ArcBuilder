@@ -5,3 +5,4 @@ Pillow>=11,<13
 numpy>=2,<3
 nbtlib>=2.0.4,<3
 httpx>=0.27,<1
+shapely>=2.0,<3

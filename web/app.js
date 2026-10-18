@@ -40,7 +40,7 @@ function updateLocation(fit=false) {
   $('resolution').value=String(scale);
   $('size-summary').textContent=`${Math.ceil(width/scale-1e-7)} × ${Math.ceil(depth/scale-1e-7)} blocks`;
   $('area-summary').textContent=`${(width*depth/1e6).toFixed(2)} km²`;
-  $('scale-note').textContent=$('generation-engine').value==='arnis'&&scale>=4?'Arnis uses terrain and land cover only at 4 or 8 m/block. Choose a smaller area at 1 or 2 m/block for buildings and roads.':scale>1?`Overview scale: ${scale} m per block. Small details are simplified. A 5 km area uses 8 m per block.`:'1 m per block keeps the most street-level detail. Larger areas automatically use a coarser scale to fit.';
+  $('scale-note').textContent=$('generation-engine').value==='arnis'&&scale>=4?'Terrain overview: Arnis omits buildings and roads at 4–8 m/block. Choose a smaller area at 1 m/block for detailed homes and prefabs.':scale>1?`Coarse housing at ${scale} m/block: narrower gaps, windows and doors cannot be represented accurately. Detailed custom prefabs are skipped. Use 1 m/block for residential areas.`:'1 m per block preserves the most house spacing and architectural detail. Custom prefabs retain their original blocks. Larger areas may require a coarser overview.';
   $('google-map-link').href=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
   $('streetview-link').href=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
 }
@@ -228,7 +228,8 @@ async function renderScene(scene,meshUrl=null){
   model=new THREE.Group();worldScene.add(model);
   const {width,depth}=scene.bounds;
   if(scene.render_mesh){
-    $('stats-caption').textContent=`Arnis ${scene.engine.version} · ${Number(scene.stats.architectural_blocks?.stairs||0).toLocaleString()} stair blocks · ${Number(scene.stats.palette_size||0)} block states`;
+    $('stats-caption').textContent=`Arnis ${scene.engine.version} · ${Number(scene.stats.architectural_blocks?.stairs||0).toLocaleString()} stair blocks · ${Number(scene.stats.palette_size||0)} block states · ${scene.prefabs?.placed||0} custom prefabs`;
+    $('stat-vehicles').previousElementSibling.textContent='ADDED VEHICLES';
     const url=meshUrl||scene.render_mesh.url;
     try{
       if(!url)throw new Error('The native Arnis preview mesh is not available for this scene.');
@@ -341,7 +342,7 @@ async function generate(event){
   try{
     updateLocation();
     const photos=state.photos.map(photo=>({id:photo.id,lat:photo.lat,lon:photo.lon,style:photo.style,radius_m:photo.radius_m,heading:photo.heading??null,fov:photo.fov||70,projection:photo.projection_setting||photo.projection||'auto',estimated_distance_m:photo.estimated_distance_m||25,tree_style:photo.tree_style||'auto'}));
-    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value)});
+    const job=await post('/api/generate',{name:$('world-name').value,bbox:bbox(),source:state.source,engine:$('generation-engine').value,arnis:{interior:$('arnis-interior').checked},photos,annotations:state.annotations,terrain:$('terrain').checked,meters_per_block:Number($('resolution').value),prefabs:$('use-prefabs').checked});
     state.job=job.id;sessionStorage.setItem('realityforge-job',job.id);
     await pollJob(job.id);
   }catch(error){toast(error.message,true);$('pipeline-message').textContent=error.message;}
@@ -385,6 +386,6 @@ $('annotation-kind').onchange=updateAnnotationControls;
 $('clear-annotations').onclick=()=>{state.annotations=[];renderAnnotations();};
 $('generation-engine').onchange=()=>{const arnis=$('generation-engine').value==='arnis';$('arnis-interior').disabled=!arnis;$('engine-explanation').textContent=arnis?'Arnis renders OSM architecture and terrain. Photo styling and manual asset edits apply through Python compatibility mode.':'Python compatibility preserves photo styling and manual scene edits. Its Minecraft generation is simpler than Arnis.';updateLocation();};
 setupPreview();initializeMap();updateLocation();updateAnnotationControls();renderAnnotations();
-try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local engine online';const demo=await api('/api/demo');renderScene(demo.scene);
+try{await api('/api/health');$('engine-dot').classList.add('online');$('engine-status').textContent='Local engine online';const catalog=await api('/api/prefabs');$('prefab-status').textContent=`${catalog.available} local prefabs available at 1 m/block. ${catalog.regional_trees}`;const demo=await api('/api/demo');renderScene(demo.scene);
   const previous=sessionStorage.getItem('realityforge-job');if(previous){const job=await api(`/api/jobs/${previous}`);if(job.status==='complete')await pollJob(previous);}
 }catch(error){$('engine-status').textContent='Engine unavailable';$('preview-loading').hidden=true;toast(error.message,true);}

@@ -181,9 +181,11 @@ def decode_prefab(raw: bytes, filename="prefab") -> Prefab:
     blocks = blocks[ys.min():ys.max()+1, zs.min():zs.max()+1, xs.min():xs.max()+1].copy()
     for tag in block_entities:
         for i, key in enumerate(("x", "y", "z")):tag[key] = nbtlib.Int(int(tag[key])-offset[i])
+    block_entities = [tag for tag in block_entities if all(0<=int(tag[k])<bound for k,bound in zip(("x","y","z"),(blocks.shape[2],blocks.shape[0],blocks.shape[1]))) and blocks[int(tag['y']),int(tag['z']),int(tag['x'])]!=0]
     for tag in entities:
         if "Id" in tag:tag["id"] = tag.pop("Id")
         if isinstance(tag.get("Data"), dict):tag.update(tag.pop("Data"))
+        if 'id' in tag:tag['id']=nbtlib.String({'ItemFrame':'minecraft:item_frame','ArmorStand':'minecraft:armor_stand','Painting':'minecraft:painting'}.get(str(tag['id']),str(tag['id'])))
         if "Pos" in tag:tag["Pos"] = nbtlib.List[nbtlib.Double]([float(v)-offset[i] for i,v in enumerate(tag["Pos"])])
     metadata = {"filename": filename, "format": fmt, "data_version": int(root.get("DataVersion", 0)),
                 "sha256": hashlib.sha256(raw).hexdigest(), "trim_offset": offset,

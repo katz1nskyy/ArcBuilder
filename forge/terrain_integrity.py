@@ -4,7 +4,7 @@ from collections import Counter, deque
 import numpy as np
 from shapely import Point
 
-from .osm_placement import PAVING, SOILS
+from .osm_placement import PAVING, SOILS, SOFT
 
 
 def terrain_surfaces(blocks, palette):
@@ -20,11 +20,12 @@ def terrain_surfaces(blocks, palette):
     soil_top = np.where(soil.any(axis=0), len(blocks)-1-np.argmax(soil[::-1], axis=0), -1)
     heights = np.where((soil_top>=0)&(heights>soil_top+2), soil_top, heights)
     # In flat worlds native buildings may replace the entire soil column with
-    # an architectural foundation. A full cube directly above the world base
+    # an architectural foundation. Structural blocks directly above the base
     # is supported ground, not a hole (and its roof is not the ground datum).
     if len(blocks)>1:
         from .block_mesh import block_boxes
-        foundation=np.array([block_boxes(state)==((0.,0.,0.,1.,1.,1.),) for state in palette])
+        foundation=np.array([bool(block_boxes(state)) and name not in SOFT and not name.endswith(('_leaves','_sapling'))
+                             for state,name in zip(palette,names)])
         heights=np.where((heights<0)&foundation[blocks[1]],1,heights)
     z, x = np.indices(heights.shape)
     return heights.astype(np.int32), blocks[np.maximum(heights, 0), z, x].copy()

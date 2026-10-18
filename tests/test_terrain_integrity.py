@@ -77,7 +77,8 @@ def test_hole_is_not_rebuilt_at_the_height_of_an_adjacent_concrete_roof():
     assert (result[3,9:11,9:11]!=0).all() and result[25,5,5]==3
 
 
-@pytest.mark.parametrize('material',['deepslate_bricks','chiseled_stone_bricks','nether_bricks'])
+@pytest.mark.parametrize('material',['deepslate_bricks','chiseled_stone_bricks','nether_bricks',
+    'smooth_sandstone_stairs[facing=east,half=top]','sandstone_wall[up=true]','warped_slab[type=top]'])
 def test_supported_architectural_foundations_are_not_false_terrain_holes(material):
     palette=['minecraft:air','minecraft:bedrock','minecraft:grass_block','minecraft:'+material]
     blocks=np.zeros((10,20,20),np.uint16);blocks[0]=1;blocks[1:3]=2;blocks[1:8,4:10,4:10]=3

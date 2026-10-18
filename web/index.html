@@ -80,11 +80,11 @@
             <div class="settings-row"><label for="generation-engine">Build mode</label><select id="generation-engine"><option value="arnis">Geographic detail · 1.21.4</option><option value="legacy">Photo styling · 1.20.4</option></select></div>
             <p class="helper" id="engine-explanation">Detailed map-based architecture, terrain and regional trees. Choose photo styling to apply photo materials and manual edits.</p>
             <label class="check-label"><input id="arnis-interior" type="checkbox">Generate building interiors</label>
-            <div class="settings-row"><label for="resolution">World scale<span>1 m/block recommended for houses</span></label><select id="resolution"><option value="1">1 m / block · detailed</option><option value="2">2 m / block · coarse homes</option><option value="3">3 m / block · coarse homes</option><option value="4">4 m / block · terrain only</option><option value="8">8 m / block · terrain only</option></select></div>
+            <div class="settings-row"><label for="resolution">Build size<span>Blocks per real metre</span></label><select id="resolution" aria-describedby="scale-note"><option value="2" selected>Half size · 0.5 blocks/m</option><option value="1">1:1 · 1 block/m</option><option value="0.5">Double size · 2 blocks/m</option><option value="3">Third size · ⅓ blocks/m</option><option value="4">Quarter size · terrain only</option><option value="8">Eighth size · terrain only</option></select></div>
             <label class="check-label"><input id="use-prefabs" type="checkbox" checked>Add compatible custom builds</label><p class="helper" id="prefab-status">Regional trees adapt to the location. Custom builds require 1 m/block.</p>
-            <p id="scale-note" class="helper">1 m per block keeps the most street-level detail. Larger areas automatically use a coarser scale to fit.</p>
+            <p id="scale-note" class="helper" aria-live="polite">100 real metres → 50 blocks. Half-size builds use 2 metres per block; smaller builds lose fine detail.</p>
             <label class="toggle-row" for="terrain"><span>Use terrain elevation<span>When elevation data is available</span></span><input id="terrain" type="checkbox"><span class="toggle" aria-hidden="true"></span></label>
-            <div class="size-summary"><svg class="icon"><use href="#i-grid"/></svg><span id="size-summary">250 × 250 blocks</span><span id="area-summary">0.06 km²</span></div>
+            <div class="size-summary"><svg class="icon"><use href="#i-grid"/></svg><span id="size-summary">125 × 125 blocks</span><span id="area-summary">0.06 km²</span></div>
           </section>
           <div class="generate-wrap"><button id="generate-button" type="submit" class="button button-primary"><svg class="icon"><use href="#i-cube"/></svg><span id="generate-label">Generate Java world</span><svg class="icon arrow"><use href="#i-arrow"/></svg></button><p>Java world · Schematic · 3D model</p></div>
         </form>

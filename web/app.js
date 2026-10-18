@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { mountPhotoControls } from './photo-controls.js';
+import { DEFAULT_METERS_PER_BLOCK, blockDimensions, fitScale, geographicSize, scaleLabel } from './scaling.js';
 
 const $ = id => document.getElementById(id);
-const state = {source:'live', size:250, preferredScale:1, photos:[], annotations:[], busy:false, scene:null, job:null};
+const state = {source:'live', size:250, preferredScale:DEFAULT_METERS_PER_BLOCK, photos:[], annotations:[], busy:false, scene:null, job:null};
 let map, pin, rectangle, toastTimer, annotationCounter=0;
 const annotationMarkers=[];
 function toast(message, error=false) {
@@ -34,13 +35,16 @@ function updateLocation(fit=false) {
   $('bounds-fields').classList.toggle('enabled',$('use-bbox').checked);
   for(const side of ['west','south','east','north'])$(`bbox-${side}`).disabled=!$('use-bbox').checked;
   if(map){pin.setLatLng([lat,lon]);rectangle.setBounds([[b[1],b[0]],[b[3],b[2]]]);if(fit)map.fitBounds(rectangle.getBounds(),{padding:[12,12],maxZoom:17});}
-  const width=(b[2]-b[0])*111320*Math.cos((b[1]+b[3])/2*Math.PI/180),depth=(b[3]-b[1])*111320;
-  const needed=Math.max(width,depth)/1024;
-  if(scale<needed)scale=[1,2,4,8].find(value=>value>=needed)||8;
+  const engine=$('generation-engine').value,[width,depth]=geographicSize(b);
+  scale=fitScale(b,state.preferredScale,engine);
   $('resolution').value=String(scale);
-  $('size-summary').textContent=`${Math.ceil(width/scale-1e-7)} × ${Math.ceil(depth/scale-1e-7)} blocks`;
+  $('size-summary').textContent=`${blockDimensions(b,scale,engine).join(' × ')} blocks`;
   $('area-summary').textContent=`${(width*depth/1e6).toFixed(2)} km²`;
-  $('scale-note').textContent=$('generation-engine').value==='arnis'&&scale>=4?'Terrain overview: buildings and roads are omitted at 4–8 m/block. Choose a smaller area at 1 m/block for detailed homes and custom builds.':scale>1?`${scale} m/block simplifies houses, narrow gaps, windows and doors. Custom builds are skipped. Choose 1 m/block for detailed neighbourhoods.`:'1 m/block keeps detailed houses, their spacing, and custom builds. Larger areas may need a coarser overview.';
+  const reference=`100 real metres → ${Number((100/scale).toFixed(1))} blocks. `;
+  const detail=engine==='arnis'&&scale>=4?'Terrain overview; buildings and roads are omitted.':scale>1?'Smaller build; narrow gaps and architectural details lose resolution.':scale<1?'Double-size build; finer street and building geometry.':'True 1:1 scale; full custom-build detail.';
+  const prefabs=engine==='arnis'&&scale!==1?' Native trees and props remain; custom builds require 1:1.':'';
+  const fitting=scale!==state.preferredScale?` Area fitted to ${scaleLabel(scale)} to stay within 1024 blocks. Select a smaller area to restore ${scaleLabel(state.preferredScale)}.`:'';
+  $('scale-note').textContent=reference+detail+prefabs+fitting;
   $('google-map-link').href=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
   $('streetview-link').href=`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
 }
@@ -233,7 +237,7 @@ async function renderScene(scene,meshUrl=null){
   for(const [id,key] of [['stat-buildings','building'],['stat-roads','road'],['stat-trees','tree'],['stat-people','person'],['stat-vehicles','vehicle']])$(id).textContent=scene.stats[key]===null?'—':(scene.stats[key]||0).toLocaleString();
   $('stat-trees').previousElementSibling.textContent=scene.engine?'MAPPED TREES':'TREES';
   $('stat-vehicles').previousElementSibling.textContent=scene.engine?'ADDED VEHICLES':'VEHICLES';
-  $('stat-coverage').textContent=`${Math.round(Math.max(scene.bounds.width,scene.bounds.depth)*scene.meters_per_block)} m`;
+  $('stat-coverage').textContent=`${Math.round(Math.max(...geographicSize(scene.bbox)))} m`;
   $('stats-caption').textContent=scene.stats.photo_dressed_buildings?`${scene.stats.photo_dressed_buildings} buildings styled from photos.`:'Map-based environment';
   if(!renderer)return;
   if(model){model.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const mat of Array.isArray(o.material)?o.material:[o.material])mat.dispose();}});worldScene.remove(model);}
@@ -243,7 +247,7 @@ async function renderScene(scene,meshUrl=null){
   model=new THREE.Group();worldScene.add(model);
   const {width,depth}=scene.bounds;
   if(scene.render_mesh){
-    $('stats-caption').textContent=`${scene.meters_per_block} m/block · ${scene.prefabs?.placed||0} custom builds · Java ${scene.target_version||'1.21.4'}`;
+    $('stats-caption').textContent=`${scaleLabel(scene.meters_per_block)} · ${scene.prefabs?.placed||0} custom builds · Java ${scene.target_version||'1.21.4'}`;
     $('stat-vehicles').previousElementSibling.textContent='ADDED VEHICLES';
     const url=meshUrl||scene.render_mesh.url;
     try{

@@ -6,6 +6,7 @@ import socket
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
+from .scaling import DEFAULT_METERS_PER_BLOCK, METERS_PER_BLOCK
 
 
 def server_state(port):
@@ -39,7 +40,8 @@ def main():
     build.add_argument("--terrain", action="store_true")
     build.add_argument("--engine", choices=["arnis", "legacy"], default="arnis", help="Arnis Rust (primary) or Python compatibility backend")
     build.add_argument("--interior", action="store_true", help="Use Arnis building interiors")
-    build.add_argument("--scale", type=int, choices=[1, 2, 3, 4, 8], default=1, help="Metres per block (1 for detailed homes; 2–3 lose narrow gaps)")
+    build.add_argument("--scale", type=float, choices=METERS_PER_BLOCK, default=DEFAULT_METERS_PER_BLOCK,
+                       help="Metres/block: 2 = half size (default), 1 = 1:1, 0.5 = double size. Coarser scales lose detail.")
     build.add_argument("--no-prefabs", action="store_true", help="Keep native Arnis props without local custom additions")
     build.add_argument("--name", default="RealityForge")
     build.add_argument("--output", type=Path, required=True)

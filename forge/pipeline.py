@@ -9,9 +9,12 @@ from pathlib import Path
 from .geography import demo_osm, fetch_elevation, fetch_osm, validate_bbox
 from .minecraft import write_java_world, write_schematic, scene_entities
 from .scene import build_scene, export_obj, scene_to_voxels
+from .scaling import DEFAULT_METERS_PER_BLOCK, scale_metadata, validate_scale
 
 
 def generate(request: dict, output: Path, cache: Path, progress=lambda *args: None):
+    request = {"meters_per_block": DEFAULT_METERS_PER_BLOCK, **request}
+    validate_scale(request["bbox"], request["meters_per_block"])
     if request.get("engine", "arnis") == "arnis":
         from .arnis_backend import generate_arnis
         return generate_arnis(request, output, cache, progress)
@@ -41,6 +44,8 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
     scene["source"] = "demo" if demo else "live"
     scene["target_version"] = "1.20.4"
     scene["data_attribution"] = osm["realityforge_source"]
+    scene["scale"] = scale_metadata(bbox, scene["meters_per_block"])
+    scene["blocks_per_meter"] = scene["scale"]["blocks_per_meter"]
     scene.setdefault("limitations", []).extend(warnings)
     if not osm["elements"]:
         scene["limitations"].append("OpenStreetMap returned no mapped objects for this area; only terrain was generated.")
@@ -55,7 +60,7 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
     blocks, palette = scene_to_voxels(model)
     progress(65, "schematic", "Writing a Sponge v2 schematic")
     metadata = {"name": scene["name"], "bbox": bbox, "meters_per_block": request.get("meters_per_block", 1),
-                "source": scene["data_attribution"], "pipeline": "semantic 3D scene -> Sponge schematic -> Java Anvil world"}
+                "source": scene["data_attribution"], "scale": scene["scale"], "pipeline": "semantic 3D scene -> Sponge schematic -> Java Anvil world"}
     write_schematic(output / "realityforge.schem", blocks, palette, metadata, entities=scene_entities(scene))
     non_air = int((blocks != palette.index("minecraft:air")).sum())
     del blocks
@@ -64,6 +69,7 @@ def generate_legacy(request: dict, output: Path, cache: Path, progress=lambda *a
     report = {
         "name": scene["name"], "edition": "Minecraft Java", "target_version": "1.20.4", "data_version": 3700,
         "pipeline": metadata["pipeline"], "bbox": bbox, "meters_per_block": request.get("meters_per_block", 1),
+        "blocks_per_meter": scene["blocks_per_meter"], "scale": scene["scale"],
         "source": scene["data_attribution"], "terrain": scene["terrain"].get("source", "Flat approximation"),
         "bounds": scene["bounds"], "statistics": {**scene.get("stats", {}), "non_air_blocks": non_air, "palette_size": len(palette)},
         "photo_count": len(request.get("photos", [])), "limitations": scene["limitations"],

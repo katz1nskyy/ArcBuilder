@@ -20,6 +20,10 @@ npm run dev
 
 Bounding boxes use **west,south,east,north**. RealityForge translates to Arnis's **south,west,north,east** CLI order and converts metres/block to its reciprocal blocks/metre. Runtime artifacts, downloads, logs, map caches, uploads and generated worlds stay in ignored `data/`.
 
+The default is now **Half size: 0.5 blocks per real metre (2 m/block)**, half the horizontal and tagged-building size of the former 1:1 default. A 100 m coordinate span becomes 50 blocks; inclusive endpoint columns can add one column to the exported dimensions. Select **1:1** for 1 block/metre, or **Double size** for 2 blocks/metre (0.5 m/block). Two blocks/metre makes a build larger, not smaller. The block-count summary uses the native engine's geographic projection, and reports any automatic fitting to the 1024-block limit. Explicit saved `meters_per_block` values keep their existing meaning; the CLI's `--scale` also remains metres/block (`--scale 2` is half size).
+
+Reduced builds lose fine details. Native regional trees/props remain available; local authored prefabs are only placed at 1:1, since resampling would lose their block details or give them incorrect physical sizes. Upstream minimum feature sizes and terrain-height compression do not always scale proportionally. Generated scenes, schematics and world reports record both unit directions and a 100 m reference distance. The preview frames each world to fit, so its apparent screen size is not a physical scale measurement.
+
 ## Actual engine and pipeline
 
 ```text

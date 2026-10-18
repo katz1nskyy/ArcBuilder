@@ -16,7 +16,7 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -25,6 +25,7 @@ from .geocoding import GeocodingUnavailable, search_addresses
 from .photos import analyze_photo, extract_photo_metadata
 from .pipeline import generate
 from .scene import build_scene
+from .scaling import DEFAULT_METERS_PER_BLOCK, scale_metadata, validate_scale
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -123,7 +124,7 @@ class GenerationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str = Field(default="RealityForge", min_length=1, max_length=80)
     bbox: list[float] = Field(min_length=4, max_length=4)
-    meters_per_block: Literal[1, 2, 3, 4, 8] = 1
+    meters_per_block: Literal[0.5, 1, 2, 3, 4, 8] = DEFAULT_METERS_PER_BLOCK
     prefabs: bool = True
     source: Literal["live", "demo"] = "live"
     engine: Literal["arnis", "legacy"] = "arnis"
@@ -136,6 +137,11 @@ class GenerationRequest(BaseModel):
     @classmethod
     def bbox_is_valid(cls, value):
         return validate_bbox(value)
+
+    @model_validator(mode="after")
+    def scale_fits_area(self):
+        validate_scale(self.bbox, self.meters_per_block)
+        return self
 
 
 class LocationRequest(BaseModel):
@@ -198,7 +204,9 @@ def demo():
         scene["render_mesh"]["url"] = "/api/demo/files/mesh"
         return {"scene": scene, "bbox": scene["bbox"], "name": scene["name"], "source": "demo"}
     bbox = centered_bbox(*DEMO_CENTER)
-    scene = build_scene(demo_osm(bbox), bbox)
+    scene = build_scene(demo_osm(bbox), bbox, DEFAULT_METERS_PER_BLOCK)
+    scene["scale"] = scale_metadata(bbox, DEFAULT_METERS_PER_BLOCK)
+    scene["blocks_per_meter"] = scene["scale"]["blocks_per_meter"]
     scene["source"] = "demo"
     scene["name"] = "Forge Gardens"
     scene["limitations"].append("Synthetic demonstration, not an actual Toronto neighbourhood.")

@@ -15,6 +15,7 @@ from shapely.ops import polygonize, unary_union
 from .arnis_osm import normalized_osm
 from .prefab_catalog import library_root, load_catalog
 from .prefab_formats import read_prefab, rotate_prefab
+from .scaling import arnis_spans
 
 EMPTY=Polygon()
 SOILS={'grass_block','dirt','coarse_dirt','podzol','mycelium','sand','red_sand','gravel','mud','clay','snow_block','moss_block','dirt_path'}
@@ -23,9 +24,8 @@ SOFT={'air','cave_air','void_air','short_grass','tall_grass','fern','large_fern'
 
 
 def projection(bbox,scale):
-    w,s,e,north=bbox;r=6371000
-    sx=math.floor(2*r*math.asin(abs(math.cos(math.radians((north+s)/2))*math.sin(math.radians(e-w)/2))))/scale
-    sz=math.floor(2*r*math.asin(abs(math.sin(math.radians(north-s)/2))))/scale
+    w,s,e,north=bbox
+    sx,sz=arnis_spans(bbox,scale)
     return lambda lon,lat:((lon-w)/(e-w)*sx,(north-lat)/(north-s)*sz)
 
 

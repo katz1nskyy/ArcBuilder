@@ -63,3 +63,15 @@ def test_native_engine_always_fills_ground_even_with_old_false_setting(tmp_path)
         args=command(tmp_path/'arnis',{'bbox':[0,0,.001,.001],'meters_per_block':scale,
             'arnis':{'fillground':False}},tmp_path,tmp_path/'osm.json')
         assert args.count('--fillground')==1
+
+
+def test_hole_is_not_rebuilt_at_the_height_of_an_adjacent_concrete_roof():
+    palette=['minecraft:air','minecraft:bedrock','minecraft:grass_block','minecraft:white_concrete']
+    blocks=np.zeros((30,20,20),np.uint16);blocks[0]=1;blocks[1:4]=2
+    blocks[25,5:15,5:15]=3
+    blocks[25,9:11,9:11]=0
+    blocks[1:4,9:11,9:11]=0
+    result,report=repair_terrain(blocks,palette,layers(),np.zeros((20,20),bool))
+    assert report['repaired_columns']==4
+    assert (result[4:25,9:11,9:11]==0).all()
+    assert (result[3,9:11,9:11]!=0).all() and result[25,5,5]==3

@@ -25,6 +25,7 @@ from .anvil_patch import patch_java_volume, promotional_frame, remove_promotions
 from .osm_placement import PlacementMap, apply_prefabs, osm_features, preserve_building_gaps
 from .scaling import DEFAULT_METERS_PER_BLOCK, arnis_dimensions, scale_metadata, validate_scale
 from .terrain_integrity import audit_terrain, repair_terrain
+from .world_population import add_pedestrians
 
 
 def command(binary, request, output, osm_path):
@@ -108,6 +109,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     blocks,terrain_integrity=repair_terrain(blocks,palette,layers,changed_columns)
     progress(75,'model','Placing compatible local prefabs on mapped surfaces; preserving native regional trees')
     blocks,prefabs,block_entities,entities=apply_prefabs(blocks,palette,native,layers,bbox,changed_columns,request.get('prefabs',True))
+    people,pedestrian_entities,population=add_pedestrians(blocks,palette,native,layers,bbox,prefabs)
+    entities+=pedestrian_entities
     patched=patch_java_volume(world,blocks,palette,native,changed_columns,added_block_entities=block_entities,
                              added_entities=entities,remove_entity=promotional_frame)
     del blocks,palette,native
@@ -129,6 +132,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     scene['prefabs']=prefabs
     scene['building_spacing']=spacing
     scene['terrain_integrity']=terrain_integrity
+    scene['population']=population
+    scene['objects'].extend(people)
     for entry in prefabs['placements']:
         x,y,z=entry['position'];pw,ph,pd=entry['dimensions']
         scene['objects'].append({**entry,'center':[x+pw/2,z+pd/2],'base_y':y,'height':ph,
@@ -140,8 +145,8 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         "Schematic exports preserve selected-area block states and entity NBT. Native world biomes, lighting, scheduled ticks, maps, resource packs and datapacks remain in the Java-world export.",
         "Minecraft client loading has not been verified."]
     scene['limitations'].append('Prefab placements are semantic estimates, not evidence that a specific vehicle or decoration existed there. Native block details are retained at 1 m/block; unsuitable assets are skipped.')
-    if request['meters_per_block']!=1:
-        scene['limitations'].append('Local detailed prefabs require 1 m/block and are skipped at other scales to avoid incorrect physical sizes or lost block details. Native regional trees and props remain enabled.')
+    scene['limitations'].append('Cars are fitted to approximately 2 m physical width and aligned to roads. Resized/diagonal variants retain sampled source blocks but omit fixed-size entity decorations and sign text; their transforms are recorded. Other detailed prefabs require 1 m/block. Native regional trees and props remain enabled.')
+    scene['limitations'].append('Pedestrians are sparse decorative armour stands with dyed outfits, not skinned Steve/Alex NPCs. Small stands are used at reduced world scale; the preview approximates their armour and poses.')
     if request['meters_per_block']>1:
         scene['limitations'].append('At 2–3 m/block narrow alleys, windows and doors cannot retain metre-scale detail. Sub-block gaps are reported, not artificially widened.')
     scene['objects_enabled']=1/float(request.get('meters_per_block',1))>=.3
@@ -156,7 +161,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     vehicles=sum(prefabs['by_kind'].get(k,0) for k in ('vehicle','bus','streetcar'))
     scene['stats'].update(non_air_blocks=non_air,palette_size=len(state_counts),architectural_blocks=categories,
         objects=len(scene['objects']),custom_trees=prefabs['by_kind'].get('tree',0),
-        person=None,pedestrians=None,vehicle=vehicles,vehicles=vehicles,prefabs_placed=prefabs['placed'],
+        person=len(people),pedestrians=len(people),vehicle=vehicles,vehicles=vehicles,prefabs_placed=prefabs['placed'],
         vehicle_count_method='Custom additions only; native Arnis vehicles are not counted',photo_dressed_buildings=0,photos_used=0,
         tree_count_method='OSM point trees; Arnis may generate additional vegetation')
     if not scene['objects_enabled']:scene['stats'].update(building=0,road=0)
@@ -191,7 +196,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> OSM-guided prefab/gap layer -> final Java Anvil -> exact-state Sponge schematic and preview',
         'bbox':bbox,'meters_per_block':request['meters_per_block'],'blocks_per_meter':scale_info['blocks_per_meter'],'scale':scale_info,'source':scene['data_attribution'],
         'bounds':scene['bounds'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
-        'prefabs':prefabs,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'terrain_integrity':terrain_integrity,'world_patch':patched,'promotion_cleanup':promotions,
+        'prefabs':prefabs,'population':population,'tree_packs':scene['tree_packs'],'building_spacing':spacing,'terrain_integrity':terrain_integrity,'world_patch':patched,'promotion_cleanup':promotions,
         'before_after':{'native_before_layer':native_baseline,'final_after_layer':{'non_air_blocks':non_air,'used_block_states':len(state_counts),
             'custom_prefabs':prefabs['placed'],'spawn_promotional_frames':sum(promotional_frame(tag) for tag in native.get('entities',[]))}},
         'limitations':scene['limitations'],'elapsed_seconds':round(time.perf_counter()-start,2),

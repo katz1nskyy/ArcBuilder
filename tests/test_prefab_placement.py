@@ -71,9 +71,10 @@ def test_false_roof_bridges_are_removed_without_cutting_shared_walls():
     assert report['connected_pairs_preserved']==1 and np.array_equal(blocks,before)
 
 
-def test_coarse_scales_skip_prefabs_instead_of_enlarging_or_destroying_detail(tmp_path):
+def test_coarse_scales_skip_detailed_non_vehicle_prefabs(tmp_path):
     library=sample_library(tmp_path);blocks=np.ones((2,32,32),np.uint16)
     for scale in (2,3):
-        result,report,_,_=apply_prefabs(blocks.copy(),['minecraft:air','minecraft:grass_block'],{},PlacementMap([],scale),[0,0,.01,.01],np.zeros((32,32),bool),catalog_root=library)
+        features=[feature('lamp',Point(8,8),highway='street_lamp')]
+        result,report,_,_=apply_prefabs(blocks.copy(),['minecraft:air','minecraft:grass_block'],{'origin':[0,0,0]},PlacementMap(features,scale),[0,0,.01,.01],np.zeros((32,32),bool),catalog_root=library)
         assert np.array_equal(result,blocks) and report['placed']==0
-        assert 'requires_1_m_per_block' in report['skipped']
+        assert 'detailed_non_vehicle_requires_1_m_per_block' in report['skipped']

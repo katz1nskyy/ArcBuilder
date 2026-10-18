@@ -14,6 +14,11 @@ def terrain_surfaces(blocks, palette):
     accepted = np.array([name in natural or name.endswith(('_terracotta', '_concrete', '_concrete_powder', '_ore')) for name in names])
     matches = accepted[blocks]
     heights = np.where(matches.any(axis=0), len(blocks)-1-np.argmax(matches[::-1], axis=0), -1)
+    # A concrete roof is not the terrain datum. Prefer actual soil when it is
+    # present, including a paved cap at most two blocks above that soil.
+    soil = np.array([name in SOILS for name in names])[blocks]
+    soil_top = np.where(soil.any(axis=0), len(blocks)-1-np.argmax(soil[::-1], axis=0), -1)
+    heights = np.where((soil_top>=0)&(heights>soil_top+2), soil_top, heights)
     z, x = np.indices(heights.shape)
     return heights.astype(np.int32), blocks[np.maximum(heights, 0), z, x].copy()
 

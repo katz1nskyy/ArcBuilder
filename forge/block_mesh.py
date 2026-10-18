@@ -6,6 +6,7 @@ Flat preview colours are derived from upstream's attributed map-renderer palette
 from __future__ import annotations
 
 import json
+import math
 import re
 import struct
 import itertools
@@ -121,6 +122,7 @@ def block_boxes(state):
 
 
 def block_color(name):
+    if re.fullmatch(r'entity_rgb_[0-9a-f]{6}',name):return '#'+name[-6:]
     if name in UPSTREAM_COLORS:return UPSTREAM_COLORS[name]
     if name in BLOCK_COLORS:return BLOCK_COLORS[name]
     for ending in ('_stairs','_slab','_wall'):
@@ -195,6 +197,9 @@ def voxel_faces(blocks,palette):
 def entity_faces(entities,origin,bounds):
     """Vanilla item-frame positions and flat item/board approximations."""
     for tag in entities:
+        if str(tag.get('id',''))=='minecraft:armor_stand':
+            yield from armour_stand_faces(tag,origin,bounds)
+            continue
         if str(tag.get('id','')) not in {'minecraft:item_frame','minecraft:glow_item_frame'}:continue
         anchor=[int(tag[k]) for k in ('TileX','TileY','TileZ')] if all(k in tag for k in ('TileX','TileY','TileZ')) else list(map(int,tag.get('block_pos',[])))
         if len(anchor)!=3:continue
@@ -221,6 +226,30 @@ def entity_faces(entities,origin,bounds):
                 (1,z+z0,z+z1,y+y0,x+x0,y+y1,x+x1),(2,x+x0,x+x1,y+y0,z+z0,y+y1,z+z1)):
                 yield material,_face(axis,lo,row,col,bottom,right,-1)
                 yield material,_face(axis,hi,row,col,bottom,right,1)
+
+
+def armour_stand_faces(tag,origin,bounds):
+    if 'Pos' not in tag or bool(tag.get('Invisible',0)):return
+    x,y,z=[float(v)-origin[i] for i,v in enumerate(tag['Pos'])]
+    if not (0<=x<bounds[0] and 0<=z<bounds[2] and 0<=y<=bounds[1]+1):return
+    equipment=tag.get('ArmorItems',[]);colours=[]
+    for i in range(4):
+        item=equipment[i] if i<len(equipment) else {}
+        dye=item.get('components',{}).get('minecraft:dyed_color',{})
+        colour=int(dye.get('rgb',0x997755)) if isinstance(dye,dict) else int(dye)
+        colours.append(f'entity_rgb_{colour:06x}')
+    size=.5 if bool(tag.get('Small',0)) else 1
+    yaw=math.radians(float(tag.get('Rotation',[0,0])[0]));c,s=math.cos(yaw),math.sin(yaw)
+    # Flat-colour armour/pose approximation; the entity NBT is authoritative.
+    parts=[(3,(-.23,1.55,-.23,.23,1.98,.23)),(2,(-.27,.9,-.15,.27,1.55,.15)),
+           (2,(-.45,.9,-.12,-.28,1.52,.12)),(2,(.28,.9,-.12,.45,1.52,.12)),
+           (1,(-.24,.14,-.13,-.02,.9,.13)),(1,(.02,.14,-.13,.24,.9,.13)),
+           (0,(-.24,0,-.16,-.02,.16,.16)),(0,(.02,0,-.16,.24,.16,.16))]
+    for colour,(a,b,d,e,f,g) in parts:
+        for axis,lo,hi,row,col,bottom,right in ((0,b,f,d,a,g,e),(1,d,g,b,a,f,e),(2,a,e,b,d,f,g)):
+            for sign,plane in ((-1,lo),(1,hi)):
+                points=_face(axis,plane,row,col,bottom,right,sign)
+                yield colours[colour],[(x+(px*c-pz*s)*size,y+py*size,z+(px*s+pz*c)*size) for px,py,pz in points]
 
 
 def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=None,entities=(),origin=(0,0,0)):

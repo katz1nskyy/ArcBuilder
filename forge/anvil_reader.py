@@ -172,6 +172,16 @@ def write_world_schematic(path: Path, blocks, palette, native, metadata=None):
         tag["Pos"] = IntArray(pos)
         block_entities.append(Compound(tag))
     seen = set()
+    def local_entity(tag):
+        # Hanging entities keep both position and block anchors. Moving only Pos
+        # leaves item frames attached to their old absolute Y after a paste.
+        if "Pos" in tag:tag["Pos"]=List[nbtlib.Double]([float(v)-origin[i] for i,v in enumerate(tag["Pos"])])
+        for keys in (("TileX","TileY","TileZ"),("SleepingX","SleepingY","SleepingZ")):
+            for i,key in enumerate(keys):
+                if key in tag:tag[key]=Int(int(tag[key])-origin[i])
+        if "block_pos" in tag and len(tag["block_pos"])==3:
+            tag["block_pos"]=IntArray([int(v)-origin[i] for i,v in enumerate(tag["block_pos"])])
+        for passenger in tag.get("Passengers",[]):local_entity(passenger)
     for original in native.get("entities", []):
         tag = copy.deepcopy(original)
         if "Pos" not in tag:
@@ -183,8 +193,8 @@ def write_world_schematic(path: Path, blocks, palette, native, metadata=None):
         if identity in seen:
             continue
         seen.add(identity)
+        local_entity(tag)
         tag["Id"] = tag.pop("id", tag.get("Id", String("")))
-        tag["Pos"] = List[nbtlib.Double](pos)
         entities.append(Compound(tag))
     info = {**(metadata or {}), "world_origin": origin, "data_version": native["data_version"]}
     root = nbtlib.File({"Version": Int(2), "DataVersion": Int(native["data_version"]),

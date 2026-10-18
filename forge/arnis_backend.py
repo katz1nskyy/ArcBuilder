@@ -77,6 +77,9 @@ def run_generator(request, output, osm, progress):
     root=output.resolve()
     if not source.resolve().is_relative_to(root) or not world.resolve().is_relative_to(root):raise ValueError('Invalid generated world path')
     source.rename(world)
+    level_path=world/'level.dat';level=nbtlib.load(level_path)
+    level['Data']['LevelName']=nbtlib.String(request.get('name','RealityForge'))
+    level.save(level_path)
     return world,runtime_provenance(binary),args[1:]
 
 
@@ -110,7 +113,7 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
         "Minecraft client loading has not been verified."]
     scene['objects_enabled']=1/float(request.get('meters_per_block',1))>=.3
     if not scene['objects_enabled']:
-        scene['limitations'].append('Upstream Arnis skips OSM objects below0.3blocks/metre:4and8m/block produce terrain/land cover only. Use1or2m/block for buildings and roads.')
+        scene['limitations'].append('Upstream Arnis skips OSM objects below 0.3 blocks/metre: 4 and 8 m/block produce terrain/land cover only. Use 1 or 2 m/block for buildings and roads.')
     if demo:scene['limitations'].append('Synthetic demonstration geometry; not a reconstruction of the selected coordinates. Arnis may use geographic land cover at the anchor location.')
     frequencies=np.bincount(blocks.ravel(),minlength=len(palette))
     state_counts={state:int(frequencies[i]) for i,state in enumerate(palette) if frequencies[i]}

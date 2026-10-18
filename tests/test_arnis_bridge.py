@@ -54,3 +54,15 @@ def test_schematic_preserves_native_version_and_generic_entity_nbt(tmp_path):
 def test_truncated_palette_packing_is_rejected():
     with pytest.raises(ValueError,match='Truncated'):
         unpack_states({'palette':[Compound({'Name':String('minecraft:air')}),Compound({'Name':String('minecraft:stone')})],'data':[]})
+
+
+def test_hanging_entity_anchors_shift_with_schematic_origin(tmp_path):
+    tag=Compound({'id':String('minecraft:item_frame'),'Pos':List[Double]([-15.5,-2.5,-14.5]),
+        'TileX':Int(-16),'TileY':Int(-3),'TileZ':Int(-15),'block_pos':nbtlib.IntArray([-16,-3,-15])})
+    native={'origin':[-16,-4,-16],'data_version':4189,'entities':[tag]}
+    p=tmp_path/'hanging.schem';write_world_schematic(p,np.zeros((8,8,8),np.uint16),['minecraft:air'],native)
+    frame=nbtlib.load(p)['Entities'][0]
+    assert list(frame['Pos'])==[.5,1.5,1.5]
+    assert [int(frame[k]) for k in ('TileX','TileY','TileZ')]==[0,1,1]
+    assert list(frame['block_pos'])==[0,1,1]
+    assert int(tag['TileY'])==-3  # Native world entity was never modified.

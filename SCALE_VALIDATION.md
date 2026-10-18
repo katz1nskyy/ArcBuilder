@@ -23,7 +23,8 @@ oversized request, and browser/native dimension and fitting agreement across
 latitudes and all supported scales. Full suite: **128 passed**.
 
 Reduced resolution cannot retain narrow gaps or every architectural detail.
-Custom authored prefabs remain 1:1 only; native regional vegetation/props remain
-available. Upstream feature minima and elevation compression can prevent exact
+The later continuity update adds road-sized car variants at reduced scales;
+other custom authored prefabs remain 1:1 only. Native regional vegetation/props
+remain available. Upstream feature minima and elevation compression can prevent exact
 proportional vertical scaling. Camera auto-framing does not measure physical size.
 Actual Minecraft client loading remains unverified.

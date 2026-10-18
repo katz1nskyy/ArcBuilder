@@ -1,5 +1,9 @@
 # Prefab and portability validation — 2026-10-18
 
+Historical results before the car-scale and terrain-continuity update. See
+[current validation](CONTINUITY_VALIDATION.md) for adapted road cars, people,
+complete previews and final terrain checks.
+
 Arnis 3.3.0 remains the primary generator. Its regional schematic models match
 the supplied tree-pack models; geographic realm, climate, ecoregion and habitat
 selection remain upstream. Toronto selects `ena` / Southern Great Lakes forests:

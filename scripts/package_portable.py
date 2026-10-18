@@ -6,7 +6,7 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE_FOLDERS=('forge','web','scripts','tests','third_party/arnis-notices','third_party/minecraft-data')
 ROOT_FILES=('start.py','start.bat','start.sh','package.json','requirements.txt','requirements-lock.txt',
-            'README.md','LICENSE','THIRD_PARTY.md','.gitmodules','.gitignore','ARNIS_VALIDATION.md','PREFAB_VALIDATION.md','SCALE_VALIDATION.md')
+            'README.md','LICENSE','THIRD_PARTY.md','.gitmodules','.gitignore','ARNIS_VALIDATION.md','PREFAB_VALIDATION.md','SCALE_VALIDATION.md','CONTINUITY_VALIDATION.md')
 
 
 def package(output,include_prefabs=True):

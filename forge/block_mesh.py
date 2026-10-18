@@ -158,7 +158,7 @@ def voxel_faces(blocks,palette):
                     yield name,_face(axis,plane,row,col,bottom,right,sign)
 
 
-def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=1_000_000):
+def export_block_mesh(blocks,palette,output:Path,max_preview_triangles=2_000_000):
     """Full-resolution OBJ plus compact material-batched browser mesh binary."""
     output=Path(output);batches={};faces=0;vertex=0;preview_triangles=0
     with (output/'scene.obj').open('w',encoding='utf8',newline='\n') as obj:

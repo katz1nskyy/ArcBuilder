@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -56,14 +57,16 @@ def run_generator(request, output, osm, progress):
     with (output/'arnis.log').open('w',encoding='utf8') as log:
         with subprocess.Popen(args,cwd=output,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
             text=True,encoding='utf8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as process:
-            for line in process.stdout:
-                log.write(line);log.flush()
-                clean=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
-                if match:=re.search(r'\[([1-7])/7\]',clean):
-                    last=max(last,20+int(match[1])*7)
-                    progress(last,'world' if int(match[1])>=6 else 'model',clean[:180])
-                if time.monotonic()-start>3600:
-                    process.kill();raise RuntimeError('Arnis exceeded the one-hour generation limit; reduce the selected area.')
+            watchdog=threading.Timer(3600,process.kill);watchdog.daemon=True;watchdog.start()
+            try:
+                for line in process.stdout:
+                    log.write(line);log.flush()
+                    clean=re.sub(r'\x1b\[[0-9;]*m','',line).strip()
+                    if match:=re.search(r'\[([1-7])/7\]',clean):
+                        last=max(last,20+int(match[1])*7)
+                        progress(last,'world' if int(match[1])>=6 else 'model',clean[:180])
+            finally:watchdog.cancel()
+            if time.monotonic()-start>=3600:raise RuntimeError('Arnis exceeded the one-hour generation limit; reduce the selected area.')
             if process.wait()!=0:
                 raise RuntimeError('Arnis generation failed; see the local job arnis.log for details. No simplified substitute was generated.')
     candidates=list(worlds.glob('*/level.dat'))
@@ -86,7 +89,11 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     world,engine,args=run_generator(request,output,osm,progress)
     progress(73,'schematic','Reading exact Arnis blocks and block states from Java regions')
     width,depth=arnis_dimensions(bbox,request.get('meters_per_block',1))
-    blocks,palette,native=read_java_volume(world,(0,0,width,depth))
+    metadata_path=world/'metadata.json'
+    frame=json.loads(metadata_path.read_text()) if metadata_path.is_file() else {}
+    x0,z0=frame.get('minMcX',0),frame.get('minMcZ',0)
+    width,depth=frame.get('maxMcX',width-1)-x0+1,frame.get('maxMcZ',depth-1)-z0+1
+    blocks,palette,native=read_java_volume(world,(x0,z0,x0+width,z0+depth))
     counts=write_world_schematic(output/'realityforge.schem',blocks,palette,native,{'name':request.get('name','RealityForge'),'engine':engine,'bbox':bbox})
     scene=build_scene(osm,bbox,request.get('meters_per_block',1),request.get('photos',[]),annotations=request.get('annotations',[]),enrich=False)
     scene.update(name=request.get('name','RealityForge'),source='demo' if demo else 'live',engine=engine,
@@ -114,14 +121,21 @@ def generate_arnis(request, output: Path, cache: Path, progress=lambda *args:Non
     mesh=export_block_mesh(blocks,palette,output)
     scene['render_mesh']={'file':'world-mesh.bin','format':mesh['format'],'triangles':mesh['triangles'],'limited':mesh['preview_limited']}
     scene['limitations'].append('Browser/OBJ previews use flat colours and approximate special block models; the Minecraft world and schematic retain the original block states. Entity/resource-pack artwork is kept in the native world, not drawn by this preview.')
-    if mesh['preview_limited']:scene['limitations'].append('Browser mesh is limited to one million triangles; full OBJ and Minecraft exports retain all generated blocks.')
+    if mesh['preview_limited']:scene['limitations'].append('Browser mesh is limited to two million triangles; full OBJ and Minecraft exports retain all generated blocks.')
+    engine_log=(output/'arnis.log').read_text(encoding='utf8')
+    elevation_failed='Elevation unavailable' in engine_log or 'Terrain fetch failed' in engine_log
+    scene['terrain_status']={'requested':bool(request.get('terrain')),'elevation_fallback':elevation_failed,
+        'source':'Mapterhorn' if 'Using Mapterhorn' in engine_log else 'AWS Terrain Tiles' if 'AWS' in engine_log else 'flat' if not request.get('terrain') or elevation_failed else 'Arnis elevation provider'}
+    for line in engine_log.splitlines():
+        if any(term in line.lower() for term in ('warning:','unavailable','fetch failed','fallback','compressed to fit')):
+            scene['limitations'].append('Arnis: '+line[:240])
     preview=world/'arnis_world_map.png'
     if preview.exists():shutil.copy2(preview,output/'map-preview.png');scene['map_preview']='map-preview.png'
     (output/'scene.json').write_text(json.dumps(scene,indent=2),encoding='utf8')
     report={'name':scene['name'],'edition':'Minecraft Java','target_version':native['version'],'data_version':native['data_version'],
         'engine':engine,'pipeline':'complete OSM -> actual Arnis Rust engine -> native Java Anvil -> exact-state Sponge schematic',
         'bbox':bbox,'meters_per_block':request.get('meters_per_block',1),'source':scene['data_attribution'],
-        'bounds':scene['bounds'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
+        'bounds':scene['bounds'],'terrain':scene['terrain_status'],'statistics':scene['stats'],'schematic_entities':counts,'block_state_counts':state_counts,
         'limitations':scene['limitations'],'elapsed_seconds':round(time.perf_counter()-start,2),
         'attribution':['Arnis ©2022–2026 Louis Erbkamm and contributors, Apache-2.0. '+engine['repository'],
             'OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright',

@@ -1,6 +1,6 @@
 # Sources and licences
 
-RealityForge is an original implementation inspired by Arnis, https://github.com/louis-e/arnis and https://arnismc.com/. Arnis is copyright Louis Erbkamm and contributors, Apache-2.0. No Arnis code, artwork or models are redistributed here.
+RealityForge includes a Python application and integrates the actual upstream Arnis Rust engine, https://github.com/louis-e/arnis and https://arnismc.com/. Arnis is copyright Louis Erbkamm and contributors, Apache-2.0. The unmodified Arnis source is pinned as a Git submodule. Official runtime downloads are not committed. Standalone upstream LICENSE, NOTICE, credits and map-renderer colours are preserved under third_party/arnis-notices; generated worlds retain the required attribution.
 
 Live geographic data is © OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright. Keep the generation report/attribution with shared worlds. The offline demonstration is original synthetic fixture data.
 

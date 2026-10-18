@@ -1,3 +1,5 @@
+Historical Python compatibility validation. Current default engine checks are in [ARNIS_VALIDATION.md](ARNIS_VALIDATION.md).
+
 # RealityForge detail and scale validation
 
 Validated on Windows with Python 3.11 on 17 October 2026.
